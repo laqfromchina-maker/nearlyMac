@@ -1,4 +1,14 @@
-// Public collection. Each SVG is both the full desktop and the settings preview.
+// Only the SVG collection switches variants with the desktop appearance.
+const guangyuNames = Object.freeze({
+  'guangyu-01': '海岬晨光',
+  'guangyu-02': '松岭暮色',
+  'guangyu-03': '熔霞',
+  'guangyu-04': '深海回声',
+  'guangyu-05': '薄荷琉璃',
+  'guangyu-06': '金沙晨曦',
+  'guangyu-07': '极光丝弦',
+  'guangyu-08': '香槟绸光',
+});
 const wallpaperSets = Object.freeze({
   prism: '棱光',
   islands: '潮汐群岛',

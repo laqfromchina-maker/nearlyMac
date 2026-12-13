@@ -84,8 +84,8 @@ fn asset(path: &str) -> Response<Cow<'static, [u8]>> {
             "text/javascript",
             fs::read(base.join(format!("tools/desktop-{name}"))).unwrap(),
         )
-    } else if let Some(data) = wallpapers::image(path) {
-        ("image/svg+xml", data.to_vec())
+    } else if let Some((mime, data)) = wallpapers::image(path) {
+        (mime, data.to_vec())
     } else if valid {
         let kind = match name.rsplit('.').next().unwrap() {
             "js" => "text/javascript",

@@ -78,7 +78,8 @@ function paint(state){
   document.body.style.setProperty('--dock-alpha',prefs.dockOpacity+'%');
   for(const [cls,yes] of Object.entries({dark:state.dark,hiding:state.hide,reduce:prefs.reduce,'no-dots':!prefs.indicators}))document.body.classList.toggle(cls,!!yes);
   applyGlass();
-  const background=wallCSS(prefs.wall);
+  // The blurred reflections need the palette, not another 6K decode per overlay.
+  const background=wallCSS(prefs.wall,Object.hasOwn(guangyuNames,prefs.wall));
   if(lastBackground!==background){
     $('#wall').style.backgroundImage=lastBackground=background;
     document.body.style.setProperty('--lg-wall',background);

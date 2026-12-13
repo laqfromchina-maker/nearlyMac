@@ -37,6 +37,7 @@ const env={
 };
 env.window=env;
 vm.createContext(env);
+vm.runInContext(ui('wallpapers.js'),env);
 vm.runInContext(ui('edges.js'),env);
 assert.deepEqual(messages.shift(),{ready:true});
 const state={title:'访达',display:{wall:'coast',dim:0,grow:true,reduce:false},size:58,

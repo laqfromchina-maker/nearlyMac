@@ -63,7 +63,7 @@ function mountSettings(root, initial = 'appearance') {
     advanced: ['Windows 管理','window','#738194','系统权限 外部 备份 语言 安全 更新'],
     about: ['关于本机', 'info', '#78808f', '版本 系统信息 nearlyMac'],
   };
-  const walls = { ...wallpaperNames,coast: '海岸暮色', wave: '晚潮', dusk: '霞光', mist: '青岚', custom: '自选图片' };
+  const walls = { ...wallpaperNames, ...guangyuNames, coast: '海岸暮色', wave: '晚潮', dusk: '霞光', mist: '青岚', custom: '自选图片' };
   const accents = ['#007aff', '#af52de', '#ff2d55', '#ff3b30', '#ff9500', '#eabc15', '#34c759', '#86878a'];
   let account = null, accountError = false, disposed = false;
   const username = () => account?.user || statusInfo.user || 'Windows';
@@ -163,8 +163,9 @@ function mountSettings(root, initial = 'appearance') {
     wall: () => {
       const tiles=ids=>ids.map(id=>`<button data-wall="${id}" class="${id===prefs.wall?'active':''}"><div style="background-image:${esc(wallCSS(id,true))}"></div>${esc(walls[id])}</button>`).join('');
       return `<div class="wallView" style="background-image:${esc(wallCSS(prefs.wall))}"><div>${esc(walls[prefs.wall]||walls.coast)}</div></div>`+
-        group(range('墙纸暗度','dim',0,85,'%'),switcher('跟随深浅外观','pairedWall','原创系列会随桌面外观切换浅色和深色版本'))+
-        '<h3>nearlyMac · 原创系列</h3><div class="wallGrid">'+tiles(Object.keys(wallpaperNames))+'</div>'+
+        group(range('墙纸暗度','dim',0,85,'%'),switcher('跟随深浅外观','pairedWall','仅明暗配对系列随外观切换，光屿系列保持原色'))+
+        '<h3>光屿 · 6K</h3><div class="wallGrid">'+tiles(Object.keys(guangyuNames))+'</div>'+
+        '<h3>nearlyMac · 明暗配对</h3><div class="wallGrid">'+tiles(Object.keys(wallpaperNames))+'</div>'+
         '<h3>更多墙纸与自选照片</h3><div class="wallGrid">'+tiles(['coast','wave','dusk','mist',...(wallObject?['custom']:[])])+
         '<button data-custom><div>'+icon('plus',26)+'</div>添加照片…</button></div><input hidden type="file" accept="image/jpeg,image/png,image/webp,image/avif">';
     },
@@ -246,11 +247,12 @@ function mountSettings(root, initial = 'appearance') {
       heading('硬件与网络')+group(link('os','printers','打印机'),link('pref','touchpad','触控板'),link('pref','proxy','系统代理'),link('pref','vpn','VPN'),link('os','taskbar','系统任务栏'))+
       heading('其他')+controls(['clipboard','剪贴板历史'],['focus','Windows 免打扰'],['lock','锁屏界面'],['multitask','系统多任务处理']),
     about: () =>
-      `<div class="aboutLogo">${appIcon('computer')}<h2>nearlyMac 桌面</h2><p>版本 0.3.2</p></div>` +
+      `<div class="aboutLogo">${appIcon('computer')}<h2>nearlyMac 桌面</h2><p>版本 0.3.3</p></div>` +
       group(
         `<div class="setRow">操作系统<span>${esc(statusInfo.os || 'Windows')} · ${Number(statusInfo.build)}</span></div>
         <div class="setRow">显示分辨率<span>${Math.round(screen.width * devicePixelRatio)} × ${Math.round(screen.height * devicePixelRatio)}</span></div>`,
-        navigate('display'),navigate('storage')
+        navigate('display'),navigate('storage'),
+        link('app-data','open','打开应用资料文件夹')
       ) +
       '<p>从启动台退出美化层即可返回 Windows。你可以在“通用”中设置登录时是否自动启动 nearlyMac。</p>'+
       '<p>Safari 风格浏览器使用 Microsoft Edge WebView2。备忘录、日历和个性化设置保存在本机。</p>',
@@ -328,6 +330,7 @@ function mountSettings(root, initial = 'appearance') {
     const d=b.dataset;
     if(d.tab)visit(d.tab,true,true);
     if(d.go)visit(d.go);
+    if(d.appData==='open')rpc('desktop.openAppData').catch(toast);
     if(d.history)visit(history[(index+=Number(d.history))],false);
     if(d.os||d.pref){
       const run=()=>d.os?systemOpen(d.os):rpc('preferences',{id:d.pref}).catch(toast);

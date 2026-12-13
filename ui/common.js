@@ -155,7 +155,7 @@ function save(key, v) {
 }
 const prefs = { ...defaults, ...read('preferences', {}) };
 // Restore an available scene for profiles saved by a pre-public build.
-if(!Object.hasOwn(wallpaperNames,prefs.wall)&&!['coast','wave','mist','dusk','custom'].includes(prefs.wall)){
+if(!Object.hasOwn(wallpaperNames,prefs.wall)&&!Object.hasOwn(guangyuNames,prefs.wall)&&!['coast','wave','mist','dusk','custom'].includes(prefs.wall)){
   prefs.wall=defaults.wall;
 }
 const motionPreference=matchMedia('(prefers-reduced-motion: reduce)');
@@ -242,6 +242,7 @@ function dockTarget(tile){
   return {x:r.left+r.width/2,y:Math.min(innerHeight-2,r.top+r.height/2),size:Math.min(r.width,r.height)};
 }
 function wallCSS(name,thumb=false){
+  if(Object.hasOwn(guangyuNames,name))return 'url("/wall/'+name+(thumb?'.jpg':'.png')+'")';
   if(Object.hasOwn(wallpaperNames,name)){
     if(!thumb&&prefs.pairedWall)name=pairedWallpaper(name,document.body.classList.contains('dark'));
     return 'url("/wall/'+name+'.svg")';

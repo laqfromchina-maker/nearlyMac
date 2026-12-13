@@ -10,7 +10,7 @@ $version=[regex]::Match([IO.File]::ReadAllText((Join-Path $root 'Cargo.toml')), 
 if (-not $version) { throw 'No package version' }
 $runtime='scion-0.2.0-windows-x64.zip'
 $pin='8e74fce35e3a76f7f9c9d8cec28cbc72e6c99333478806dfde55d14b95fb6039'
-$docNames='README.md','docs/Verification.md','docs/Wallpapers.md','docs/内置应用.md','docs/使用指南.md','docs/安装版.md','docs/应用管理.md','docs/验证记录.md'
+$docNames='README.md','LICENSE','THIRD_PARTY_NOTICES.txt','docs/Verification.md','docs/Wallpapers.md','docs/内置应用.md','docs/使用指南.md','docs/安装版.md','docs/应用管理.md','docs/验证记录.md'
 $previews='motion-sample','ui-desktop','ui-wallpapers','ui-display','ui-glass','ui-history','ui-installed','ui-notifications','ui-receipt','ui-selfcheck','ui-stage','ui-store'
 foreach ($name in $previews) { $docNames += "docs/previews/$name.png" }
 
@@ -19,6 +19,12 @@ $source=$docNames + @('.gitignore','.gitattributes','.cargo/config.toml','Cargo.
     'installer/build-installer.ps1','installer/dependencies.psd1','installer/setup.iss',
     'installer/test-installer.ps1','installer/test-prerequisites.ps1','installer/wizard-art.ps1','installer/使用说明.txt',
     'assets/README.md','assets/coast.png','assets/luma.ico','assets/wave.svg','tools/compat/HelloPanel.macho')
+# Include only the reviewed originals, preview sheet and thumbnails.
+$source += 'assets/guangyu/preview.jpg'
+foreach ($number in 1..8) {
+    $id = '{0:D2}' -f $number
+    $source += "assets/guangyu/$id.png", "assets/guangyu/thumbs/$id.jpg"
+}
 foreach ($area in 'src','ui','tools','assets/wallpapers') {
     foreach ($f in Get-ChildItem -LiteralPath (Join-Path $root $area) -File -Recurse) {
         $path=[IO.Path]::GetRelativePath($root,$f.FullName).Replace('\','/')
@@ -52,7 +58,7 @@ function New-VerifiedPackage {
                 # Full-size wallpapers already live inside the executable. Developer files
                 # only ship in the separate source archive.
                 if ($Portable) {
-                    $body=[regex]::Replace($body,'\[([^\]]+)\]\((?:\.\./)?(?:assets|tools)/[^)]+\)','$1')
+                    $body=[regex]::Replace($body,'!?\[([^\]]+)\]\((?:\.\./)?(?:assets|tools)/[^)]+\)','$1')
                 }
                 foreach ($match in [regex]::Matches($body, '\]\(([^)]+)\)')) {
                     $link=$match.Groups[1].Value

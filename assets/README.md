@@ -1,6 +1,8 @@
 # 桌面素材
 
-公开版中的[原创壁纸系列](../docs/Wallpapers.md)由 SVG 路径和渐变绘制，包含棱光、潮汐群岛、绸光、雪峰映湖各一组明暗版本。程序菜单使用与项目图标对应的双波纹图形。
+[壁纸图册](../docs/Wallpapers.md)收录光屿 6K 系列，以及由 SVG 路径和渐变绘制的棱光、潮汐群岛、绸光、雪峰映湖四组明暗版本。程序菜单使用与项目图标对应的双波纹图形。
+
+`guangyu/` 包含维护者提供的 8 张 PNG 原图及全套预览。光屿原图与预览图不在代码的 MIT 授权范围内。需要重新生成设置缩略图时，在 Windows 上从仓库根目录运行 `pwsh -File tools/wallpaper-thumbnails.ps1`，脚本只写入 `guangyu/thumbs/`。
 
 [海岸暮色](coast.png) 由内置 image_gen 生成。原始提示词如下。
 

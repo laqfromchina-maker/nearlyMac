@@ -91,6 +91,7 @@ try {
 } finally { $frameworks.Dispose() }
 Copy-Item -LiteralPath $assets.WebView,$assets.AppInstaller -Destination "$stage\temp"
 Copy-Item -LiteralPath $app.FullName,$assets.Scion -Destination $private
+Copy-Item -LiteralPath "$root\LICENSE","$root\THIRD_PARTY_NOTICES.txt" -Destination $private
 $archiver = "$private\runtimes\7-Zip"
 & $seven x -bd -y -bso0 "-o$archiver" $assets.Seven '7z.exe' '7z.dll' 'License.txt' 'readme.txt' 'History.txt'
 if ($LASTEXITCODE -ne 0) { throw 'Could not extract 7-Zip' }

@@ -74,6 +74,8 @@ Source: "{#Stage}\temp\{#WinRuntime}"; Flags: dontcopy nocompression
 Source: "{#Stage}\app\scion-0.2.0-windows-x64.zip"; DestDir: "{app}"; Flags: ignoreversion nocompression
 Source: "{#Stage}\app\nearlyMac.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Stage}\app\使用说明.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Stage}\app\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Stage}\app\THIRD_PARTY_NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Stage}\app\runtimes\*"; DestDir: "{app}\runtimes"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]

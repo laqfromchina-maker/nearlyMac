@@ -114,11 +114,34 @@
   strength.value=100;strength.dispatchEvent(new Event('input',{bubbles:true}));
   await capture('glass');
   log('glass',getComputedStyle($('.settingsApp',a)).backgroundColor,getComputedStyle($('.setGroup',a)).backgroundColor);
+  a.goto('about');await wait(80);
+  $('[data-app-data="open"]',a).click();
+  await until(()=>calls.some(([k])=>k==='desktop.openAppData'),'app data folder button');
   a.goto('wall');await wait(150);
-  assert($$('[data-wall]',a).length>=12,'wallpaper tiles missing');
+  assert($$('[data-wall]',a).length>=20,'wallpaper tiles missing');
+  assert(Object.keys(guangyuNames).length===8,'incomplete Guangyu series');
+  for(const id of Object.keys(guangyuNames)){
+    const tile=$('[data-wall="'+id+'"] > div',a);
+    assert(tile.style.backgroundImage.includes(id+'.jpg'),'expected small tile '+id);
+    const pic=new Image();
+    pic.src='/wall/'+id+'.jpg';
+    await pic.decode();
+    assert(pic.naturalWidth===480&&pic.naturalHeight===270,'thumbnail dimensions '+id);
+  }
+  $('[data-wall="guangyu-01"]',a).click();
+  assert($('#wall').style.backgroundImage.includes('guangyu-01.png'),'6K desktop route');
+  const scene=new Image();
+  scene.src='/wall/guangyu-01.png';
+  await scene.decode();
+  assert(scene.naturalWidth===6016&&scene.naturalHeight===3384,'6K original');
+  await capture('wallpapers');
+  setPref('pairedWall',true);
+  setPref('theme','dark');
+  assert($('#wall').style.backgroundImage.includes('guangyu-01.png'),'static wallpaper changed with theme');
+  setPref('theme','light');
+  setPref('pairedWall',false);
   $('[data-wall="prism"]',a).click();
   assert($('#wall').style.backgroundImage.includes('prism.svg'),'wallpaper preview');
-  await capture('wallpapers');
   setPref('pairedWall', true);
   setPref('theme', 'dark');
   assert($('#wall').style.backgroundImage.includes('prism-dark.svg'),'dark pair missing');

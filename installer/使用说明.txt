@@ -20,10 +20,16 @@ nearlyMac {version}  |  Windows 10 / 11 x64
 文件与卸载
 
   个人文件位于 Windows“文档”中的 nearlyMacfile 文件夹。
-  配置、缓存和 Mac 应用资料库位于 %LOCALAPPDATA%\LumaDesktop。
+  在“系统设置 → 关于本机”中选择“打开应用资料文件夹”，可查看配置、缓存和 Mac 应用资料库。
   更新前退出正在运行的安装版和随附终端，再运行新版安装包。
   卸载时打开 Windows“设置 → 应用”，找到 nearlyMac 并选择“卸载”。
   卸载保留个人资料、已安装的 Windows 应用和共享的微软运行时。
+
+许可与署名
+
+  nearlyMac 的自有代码和文档采用 MIT 许可证，详见安装目录的 LICENSE。
+  光屿壁纸随项目提供，未单独授予再分发许可。第三方组件、标识和数据遵循各自的许可。
+  主程序依赖的许可和署名见 THIRD_PARTY_NOTICES.txt。
 
 安装包里的组件
 

@@ -150,9 +150,7 @@ fn decide(
     }
     if approved == Some(false) {
         if requested == Some(true) {
-            return Err(
-                "请先在 Windows 设置的“应用 → 启动”中启用 nearlyMac（原 LumaDesktop）".into(),
-            );
+            return Err("请先在 Windows 设置的“应用 → 启动”中启用 nearlyMac 对应的启动项".into());
         }
         return Ok(Action::Keep(false));
     }

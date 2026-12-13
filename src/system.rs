@@ -158,6 +158,20 @@ fn launch(id: &str) -> Result<Value, String> {
     })
 }
 
+pub(crate) fn open_app_data(root: &std::path::Path) -> Result<Value, String> {
+    use std::os::windows::ffi::OsStrExt;
+    if !root.is_absolute() || !root.is_dir() {
+        return Err("找不到应用资料文件夹".into());
+    }
+    let path: Vec<u16> = root.as_os_str().encode_wide().chain([0]).collect();
+    execute(SHELLEXECUTEINFOW {
+        lpVerb: windows_sys::w!("open"),
+        lpFile: path.as_ptr(),
+        ..Default::default()
+    })
+    .map_err(|_| "无法打开应用资料文件夹".into())
+}
+
 fn open(id: &str) -> Result<Value, String> {
     // Resolve executable names inside Windows, never via cwd or PATH.
     let (target, args) = match id {

@@ -113,9 +113,6 @@ fn asset(path: &str) -> Response<Cow<'static, [u8]>> {
         "/cursor.css" => ("text/css", include_bytes!("../ui/cursor.css")),
         "/glass.js" => ("text/javascript", include_bytes!("../ui/glass.js")),
         "/glass.css" => ("text/css", include_bytes!("../ui/glass.css")),
-        p if p.starts_with("/wall/") && wallpapers::image(p).is_some() => {
-            ("image/svg+xml", wallpapers::image(p).unwrap())
-        }
         "/devices.js" => ("text/javascript", include_bytes!("../ui/devices.js")),
         "/devices.css" => ("text/css", include_bytes!("../ui/devices.css")),
         "/network.js" => ("text/javascript", include_bytes!("../ui/network.js")),
@@ -163,12 +160,15 @@ fn asset(path: &str) -> Response<Cow<'static, [u8]>> {
         "/extras.js" => ("text/javascript", include_bytes!("../ui/extras.js")),
         "/extras.css" => ("text/css", include_bytes!("../ui/extras.css")),
         "/common.js" => ("text/javascript", include_bytes!("../ui/common.js")),
-        _ => {
-            return Response::builder()
-                .status(404)
-                .body(Cow::Borrowed(&[][..]))
-                .unwrap()
-        }
+        _ => match wallpapers::image(path) {
+            Some(asset) => asset,
+            None => {
+                return Response::builder()
+                    .status(404)
+                    .body(Cow::Borrowed(&[][..]))
+                    .unwrap()
+            }
+        },
     };
     const POLICY: &str = concat!(
         "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; ",
@@ -263,7 +263,14 @@ fn single_instance(
                 PostMessageW(hwnd, message, w, l);
             }
         } else if !preview {
-            MessageBoxW(null_mut(), windows_sys::w!("桌面已在运行。若正在使用旧版 Luma，请先从旧版启动台退出美化层，再打开 nearlyMac。"), windows_sys::w!("nearlyMac"), 0);
+            MessageBoxW(
+                null_mut(),
+                windows_sys::w!(
+                    "桌面已在运行。请先从当前桌面的启动台退出美化层，再打开 nearlyMac。"
+                ),
+                windows_sys::w!("nearlyMac"),
+                0,
+            );
         }
         Ok(None)
     }
@@ -364,12 +371,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .with_fullscreen((!windowed).then_some(Fullscreen::Borderless(None)))
         .build(&event_loop)?;
 
-    let folder = PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or("找不到本地应用数据目录")?)
-        .join(if preview {
-            "LumaDesktop\\Preview"
-        } else {
-            "LumaDesktop"
-        });
+    let app_data = PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or("找不到本地应用数据目录")?)
+        .join("LumaDesktop");
+    let folder = if preview {
+        app_data.join("Preview")
+    } else {
+        app_data.clone()
+    };
     std::fs::create_dir_all(&folder)?;
     let diagnostic = preview && std::env::args().any(|a| a == "--diagnostics");
     let mut previous_report = Value::Null;
@@ -563,6 +571,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     };
                     match action.as_str() {
                         "desktop.ready"=>{ready=true;finish(Ok(Value::Null));}
+                        "desktop.openAppData" => {
+                            let root = app_data.clone();
+                            thread::spawn(move || finish(system::open_app_data(&root)));
+                        }
                         s if s.starts_with("activity.")=>{thread::spawn(move||finish(activity::handle(&action,&data)));},
                         s if s.starts_with("creative.")=>{thread::spawn(move||finish(creative::handle(&action,&data)));},
                         s if s.starts_with("bench.")=>{thread::spawn(move||finish(workbench::handle(&action,&data)));},

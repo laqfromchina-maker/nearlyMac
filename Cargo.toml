@@ -1,7 +1,8 @@
 [package]
 name = "nearly-mac"
 description = "nearlyMac Desktop for Windows"
-version = "0.3.2"
+version = "0.3.3"
+license = "MIT"
 repository = "https://github.com/laqfromchina-maker/nearlyMac"
 publish = false
 edition = "2021"
