@@ -1,0 +1,63 @@
+[package]
+name = "nearly-mac"
+description = "nearlyMac Desktop for Windows"
+version = "0.3.2"
+repository = "https://github.com/laqfromchina-maker/nearlyMac"
+publish = false
+edition = "2021"
+build = "build.rs"
+
+[[test]]
+name = "motion"
+path = "tools/motion-webview.rs"
+
+[[test]]
+name = "desktop"
+path = "tools/desktop-webview.rs"
+
+[dev-dependencies]
+webview2-com = "0.39"
+
+[dependencies]
+tao = "0.38"
+wry = "0.58.2"
+serde_json = "1"
+url = "2"
+base64 = "0.23"
+mailparse = "0.16"
+plist = "1"
+sha2 = "0.10"
+unicode-width = "0.2"
+ureq = { version = "3.6", default-features = false, features = ["rustls","platform-verifier","win-system-proxy"] }
+windows = { version = "0.62", features = [
+  "Win32_System_Wmi", "Win32_Security",
+  "Devices_Radios", "Devices_Bluetooth", "Devices_Enumeration", "Foundation_Collections", "Win32_System_WinRT",
+  "Win32_UI_Shell_PropertiesSystem", "Win32_Devices_FunctionDiscovery",
+  "Data_Pdf","Storage","Storage_Streams","Foundation","Win32_UI_Accessibility", "Win32_System_Ole", "Win32_Storage_EnhancedStorage", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_Graphics_Gdi",
+  "Win32_System_Com_StructuredStorage", "Win32_System_Variant",
+  "Win32_Media_Audio_Endpoints", "Win32_System_Com", "Win32_Foundation"
+] }
+windows-sys = { version = "0.61", features = [
+  "Win32_Security_Isolation", "Win32_Security_Authorization", "Win32_System_JobObjects",
+  "Win32_Networking_WinHttp",
+  "Win32_NetworkManagement_NetManagement", "Win32_System_WindowsProgramming",
+  "Win32_System_EventLog", "Win32_Graphics_Printing", "Win32_Media_Audio", "Win32_UI_Accessibility",
+  "Win32_System_ProcessStatus", "Win32_System_Performance", "Win32_System_RemoteDesktop",
+  "Win32_System_DataExchange", "Win32_System_Memory",
+  "Win32_Devices_Display",
+  "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_Diagnostics_Debug",
+  "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_NetworkManagement_WiFi", "Win32_Networking_WinSock",
+  "Win32_System_SystemServices",
+  "Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell",
+  "Win32_UI_Controls_Dialogs","Win32_UI_Shell_Common", "Win32_Graphics_Dwm",
+  "Win32_Graphics_Gdi", "Win32_System_Power", "Win32_System_Com", "Win32_System_Threading",
+  "Win32_System_SystemInformation", "Win32_Networking_WinInet", "Win32_Storage_FileSystem",
+  "Win32_System_Diagnostics_ToolHelp", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_LibraryLoader", "Win32_Storage_Packaging_Appx", "Win32_System_Registry", "Win32_Security"
+] }
+
+[build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+opt-level = 2
+strip = true

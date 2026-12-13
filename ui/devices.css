@@ -1,0 +1,134 @@
+.devicesPane {
+  container: devices / inline-size;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.devicesPane .deviceHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.devicesPane .deviceHeading h3 { margin: 0; }
+.deviceRefresh {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: var(--accent);
+  font-size: 12px;
+}
+.deviceRefresh:hover { background: #8080801c; }
+.devicesPane[aria-busy] .deviceRefresh svg { animation: deviceRefreshSpin 1s linear infinite; }
+@keyframes deviceRefreshSpin { to { transform: rotate(360deg); } }
+.devicesPane .setRow select { max-width: 58%; text-overflow: ellipsis; }
+.deviceScale {
+  display: flex;
+  flex-direction: column;
+  width: 63%;
+  --meter: 72px;
+}
+.deviceScale .setSlider { width: 100%; }
+.deviceScale .setSlider output { flex-basis: var(--meter); }
+.deviceScale .setSlider input { margin-inline: 0; }
+.deviceLimits {
+  display: flex;
+  justify-content: space-between;
+  margin-right: calc(var(--meter) + 7px);
+}
+.deviceLimits small { font-size: 11px; margin: 0; }
+.deviceTyping {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 96%, var(--fg));
+  padding: 5px 8px;
+  border-radius: 7px;
+  box-shadow: inset 0 1px 3px #0000000a;
+}
+.deviceSegments {
+  padding: 2px;
+  margin: 0 auto 13px;
+  background: #80808026;
+  border-radius: 8px;
+  display: flex;
+  width: min(235px, 85%);
+}
+.deviceSegments button {
+  flex: 1;
+  padding: 4px;
+  border-radius: 6px;
+}
+.deviceSegments button[aria-pressed=true] {
+  background: color-mix(in srgb, var(--surface) 95%, var(--fg));
+  box-shadow: 0 1px 3px #0002, 0 0 0 0.5px #0001;
+  font-weight: 500;
+}
+.deviceEndpoints {
+  max-height: 180px;
+  overflow: auto;
+  padding: 6px;
+  margin: 0 -12px;
+}
+.deviceEndpoints button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px;
+  text-align: left;
+  width: 100%;
+  border-radius: 7px;
+  white-space: normal;
+}
+.deviceEndpoints button > span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.deviceEndpoints button small { opacity: .8; font-size: 12px; }
+.deviceEndpoints button:hover { background: #80808016; }
+.deviceEndpoints button[aria-pressed=true] { color: white; background: var(--accent); }
+.deviceSource {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 4px 3px;
+}
+.deviceSource > svg { color: var(--muted); }
+.deviceSource strong { font-size: 17px; font-weight: 600; }
+.deviceCell {
+  position: relative;
+  width: 60px;
+  height: 30px;
+  flex: none;
+  border: 2px solid #8080807f;
+  border-radius: 8px;
+  padding: 2px;
+}
+.deviceCell::after {
+  content: '';
+  position: absolute;
+  right: -6px;
+  top: 8px;
+  height: 10px;
+  width: 3px;
+  border-radius: 0 4px 4px 0;
+  background: #8080807f;
+}
+.deviceCell i { display: block; height: 100%; border-radius: 4px; }
+.deviceCell b {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: 0;
+  line-height: 1;
+  font-size: 22px;
+  color: #fff;
+  text-shadow: 0 0 3px #0007;
+}
+@container devices (width < 370px) {
+  .devicesPane .setRow { gap: 6px; }
+  .deviceScale { width: 61%; --meter: 65px; }
+  .deviceEndpoints { margin-inline: -9px; }
+  .deviceEndpoints button { gap: 6px; }
+  .deviceEndpoints button small { font-size: 11px; }
+}

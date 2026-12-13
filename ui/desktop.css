@@ -1,0 +1,129 @@
+#bar .resident{padding:0 6px}
+#bar .resident svg,#bar .resident img{width:19px;height:19px;filter:drop-shadow(0 1px 2px #0003)}
+#bar nav button[data-key=app]{display:block;max-width:175px;text-overflow:ellipsis;overflow:hidden}
+body:not(.opaque) #dock{
+  background:color-mix(in srgb,white var(--dock-alpha,31%),transparent);
+  position:relative;
+}
+body.dark:not(.opaque) #dock{background:color-mix(in srgb,#17171c calc(var(--dock-alpha) + 15%),transparent)}
+.no-dots .dockItem.on:after{display:none}
+.dockItem small{position:absolute;top:-3px;right:-3px;border-radius:20px;box-shadow:0 1px 3px #0004;color:white;font-size:10px;padding:1px 5px;background:#676a75}
+.appTile,.dockItem,.result button{touch-action:none}
+.appTile>div{height:var(--tile,8.7vh);max-height:calc(100% - 25px)}
+#widgets{flex-wrap:wrap;max-width:min(calc(var(--w)*3 + 40px),calc(100vw - 158px));max-height:calc(100% - 32px);overflow:auto;border-radius:24px;padding:10px;box-sizing:content-box;top:14px;left:15px}
+#widgets::-webkit-scrollbar{display:none}
+.shortcut div{width:calc(var(--icon-width) + 8px);height:calc(var(--icon-width) + 6px)}
+.shortcut{width:calc(var(--icon-width) + 26px)}
+.dockItem>div>img,.appTile>div>img,.result button>div img {object-fit:contain}
+.moving{opacity:.26!important}
+#dockGhost{
+  pointer-events:none;position:fixed;top:0;left:0;z-index:150;
+  display:flex;align-items:center;flex-direction:column;justify-content:center;
+  filter:drop-shadow(0 7px 10px #0004);
+}
+#dockGhost>div{width:68px;height:68px;position:absolute}
+#dockGhost img,#dockGhost svg{width:100%;height:100%;object-fit:contain}
+#dockGhost span{position:absolute;top:-74px;background:var(--panel);color:var(--fg);border:1px solid #fff3;backdrop-filter:var(--glass);border-radius:8px;padding:5px 12px;white-space:nowrap;max-width:240px;overflow:hidden;text-overflow:ellipsis}
+body.dock-dragging #dockZone{transform:translateX(-50%)!important;transition:none}
+.dock-dragging .dockItem:before{display:none}
+#dock.drop-active{box-shadow:0 0 0 2px #fff9,0 6px 25px #0003}
+#dock.drop-active:before{position:absolute;content:'';height:70%;top:15%;border-radius:4px;left:var(--slot);width:4px;background:white;box-shadow:0 0 10px #68acff}
+#appSwitch{position:absolute;z-index:250;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--panel);box-shadow:var(--shadow);backdrop-filter:var(--glass);border-radius:23px;border:1px solid #fff5;padding:12px 14px 8px;pointer-events:none;max-width:96vw}
+#appSwitch section{display:flex;gap:4px}
+#appSwitch section>div{height:88px;width:88px;padding:8px;border-radius:18px}
+#appSwitch img,#appSwitch svg{width:100%;height:100%;object-fit:contain}
+#appSwitch .chosen{background:color-mix(in srgb,var(--fg) 19%,transparent);box-shadow:inset 0 0 0 1px #fff4}
+#appSwitch strong{display:block;text-align:center;max-width:75vw;font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:6px 0 2px}
+.strip #appSwitch{background:#e2e2e6}
+.strip.dark #appSwitch{background:#353539}
+.strip #dockZone{transition:none}
+/* A click can leave keyboard focus on an icon. Native clipping and the CSS
+   transform must still agree on the five-pixel auto-hide target. */
+body.strip.hiding:not(.strip-force-dock) #dockZone:not(:hover){
+  transform:translate(-50%,calc(100% - 5px));
+}
+body.strip.strip-force-dock #dockZone{transform:translateX(-50%)!important}
+body.strip #dock.drop-active:before{z-index:120;pointer-events:none}
+body.strip #dock.drop-active .dockItem:before{display:none}
+body.strip #dockGhost>div{display:block}
+body.strip #dockGhost>div>.la-raster{width:100%;height:100%}
+body.strip.dock-dragging,body.strip.dock-dragging *{cursor:grabbing}
+body.strip{background:transparent}
+/* Keep the original geometry for animation targets, but present just one Dock.
+   The companion has a different baseline when Windows reserves its taskbar. */
+body.floating-dock :is(#dockZone,#dockTip,#appSwitch),body.floating-menu #bar{
+  visibility:hidden!important;
+  pointer-events:none!important;
+}
+body.floating-dock #dockZone{transition:none;transform:translateX(-50%)!important}
+body.floating-dock #desktop{bottom:calc(var(--dock-height) + 6px + max(var(--dock-gap),var(--dock-baseline,0px)))}
+body.floating-dock #overlay.launch{padding-bottom:calc(var(--dock-height) + 15px + max(var(--dock-gap),var(--dock-baseline,0px)))}
+.win.immersive:not(.front){visibility:hidden}
+body.local-full:not(.local-menu) #bar,
+body.local-full:not(.local-dock) :is(#dockZone,#dockTip),
+body.local-full .nm-stage{visibility:hidden!important;pointer-events:none!important}
+body.local-full.local-dock #dockZone{transform:translateX(-50%)!important}
+body.local-full.local-menu #bar{z-index:101}
+/* Keep internal traffic lights accessible while the temporary bar is visible.
+   No AppBar reservation, desktop resize or native window movement is needed. */
+body:is(.local-full.local-menu,.title-below-menu) .win.immersive.front {
+  top:var(--bar)!important;height:calc(100vh - var(--bar))!important;
+}
+body.offer-shortcut #overlay{opacity:.08;transition:opacity .15s}
+body.offer-shortcut #windows{opacity:0}
+body.offer-shortcut #desktop{visibility:visible!important}
+body.offer-shortcut #shortcuts{pointer-events:none}
+#widgets{overflow:visible;border-radius:0}
+#widgets.needs-scroll{overflow:auto;padding-right:36px;padding-bottom:38px;mask-image:linear-gradient(to bottom,#000 calc(100% - 25px),transparent)}
+#widgets .widget{flex-shrink:0}
+.shortcut .alias-arrow{position:absolute;left:2px;bottom:2px;width:28%;height:28%;filter:drop-shadow(0 1px 2px #0005)}
+.strip #wall{
+  clip-path:inset(0 0 calc(100% - var(--bar)) 0);
+}
+.strip:not(.opaque) #dock{background-color:rgba(222,224,234,.59)}
+.strip.dark:not(.opaque) #dock{background-color:rgba(48,49,56,.74)}
+.dockItem:hover:before{display:none}
+#dockTip{
+  position:fixed;pointer-events:none;z-index:145;padding:5px 13px;
+  max-width:min(400px,calc(100vw - 20px));overflow:hidden;white-space:nowrap;
+  text-overflow:ellipsis;border-radius:8px;color:var(--fg);background:var(--panel);
+  box-shadow:0 1px 8px #0003,0 0 0 1px #0002;backdrop-filter:var(--glass);
+}
+.strip #dockTip{background:#eeeef2f5}
+.strip.dark #dockTip{background:#34353af5}
+.dock-dragging #dockTip{display:none}
+@media(max-width:850px){#bar nav button[data-key=app]{max-width:100px}#bar [data-s=spaces]{display:none}}
+@media(max-width:710px){#bar nav button[data-key=前往],#bar nav button[data-key=帮助]{display:none}}
+
+#dockZone{width:max-content}
+#dock{
+  position:relative;
+  --lens-left:0px;--lens-right:0px;--lens-up:0px;
+  padding-left:calc(10px + var(--lens-left));
+  padding-right:calc(10px + var(--lens-right));
+  padding-top:calc(6px + var(--lens-up));
+  height:calc(var(--dock-height) + var(--lens-up));
+  margin-left:calc(0px - var(--lens-left));
+  margin-right:calc(0px - var(--lens-right));
+  transition:padding .16s ease-out,margin .16s ease-out,height .16s ease-out;
+}
+#dock hr,#dock .dockArrow{transition:transform .16s ease-out}
+.dockItem{flex:none}
+.dockArrow{border-radius:8px;display:grid;place-items:center;background:#f9f9ff26;width:21px;height:calc(var(--dock-size) - 3px);color:var(--fg);z-index:110}
+.dockArrow:hover{background:#fffa}
+.dockArrow:disabled{opacity:.38}
+.win .grip{touch-action:none;inset:auto;width:auto;height:auto;z-index:25}
+.win .grip[data-resize=n],.win .grip[data-resize=s]{left:15px;right:15px;height:6px}
+.win .grip[data-resize=e],.win .grip[data-resize=w]{top:15px;bottom:15px;width:6px}
+.win .grip[data-resize^=n]{top:0}
+.win .grip[data-resize^=s]{bottom:0}
+.win .grip[data-resize$=w]{left:0}
+.win .grip[data-resize$=e]{right:0}
+.win .grip[data-resize^=n]:not([data-resize=n]),.win .grip[data-resize^=s]:not([data-resize=s]){width:17px;height:17px}
+#popup.stack{max-height:min(65vh,515px);overflow-y:auto;padding:10px;width:316px}
+.stack button{display:flex;align-items:center;text-align:left;width:100%;padding:6px;border-radius:7px;gap:12px}
+.stack button span{overflow:hidden;text-overflow:ellipsis}
+.stack button svg{flex:none;width:34px;height:34px}
+.stack button:hover{background:var(--accent);color:white}
+.stack h3,.stack p{margin:6px 9px}
+.stack hr{border:0;border-top:1px solid var(--line)}

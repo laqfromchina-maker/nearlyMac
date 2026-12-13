@@ -1,0 +1,287 @@
+/* Weather uses the city's sky instead of the desktop's appearance mode. */
+.wx-shell,.wx-widget {
+  --wx-sky:radial-gradient(ellipse at 86% 16%,#c6f4ff77,transparent 34%),linear-gradient(175deg,#1264b1,#419cd8 47%,#98c6d9 80%,#5678ad);
+  --wx-panel:#103c6847;
+  --wx-soft:#f1f8ffcf;
+  color:white;
+  font-variant-numeric:tabular-nums;
+  background:var(--wx-sky);
+}
+:is(.wx-shell,.wx-widget)[data-sky=night] {
+  --wx-sky:radial-gradient(ellipse at 86% 9%,#a5cbfb48,transparent 25%),linear-gradient(167deg,#101934,#1b3562 48%,#546692 83%,#a77794);
+  --wx-panel:#0d223f72;
+}
+:is(.wx-shell,.wx-widget)[data-sky=clouds] {
+  --wx-sky:radial-gradient(ellipse at 74% 21%,#c5ceda65,transparent 37%),linear-gradient(169deg,#395b80 3%,#6789a7 49%,#b1bdc9);
+}
+:is(.wx-shell,.wx-widget)[data-sky=rain] {
+  --wx-sky:linear-gradient(166deg,#324554,#526b83 45%,#8998ac 95%);
+}
+:is(.wx-shell,.wx-widget)[data-sky=storm] {
+  --wx-sky:radial-gradient(ellipse at 72% 21%,#afb8eb45,transparent 26%),linear-gradient(160deg,#2c324a,#566680,#686b81);
+}
+.wx-symbol {width:27px;height:24px;filter:drop-shadow(0 1px 2px #20345b30)}
+.wx-temp {
+  font-family:'Segoe UI Light','Segoe UI Variable','Segoe UI',sans-serif;
+  font-weight:200;
+  letter-spacing:-.045em;
+  line-height:1;
+}
+:is(.wx-shell,.wx-widget) a {color:inherit;text-decoration:none}
+:is(.wx-shell,.wx-widget) a:hover {text-decoration:underline}
+.wx-widget {
+  font-size:calc(var(--w)*.086);
+  text-shadow:0 1px 2px #1235;
+  flex:none;
+}
+.wx-widget .wx-tile {
+  display:flex;
+  align-items:flex-start;
+  flex-direction:column;
+  width:100%;
+  height:100%;
+  padding:10% 10% 11%;
+  line-height:1.26;
+  text-shadow:inherit;
+}
+.wx-tile strong {
+  max-width:100%;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  font-size:1.2em;
+  font-weight:600;
+}
+.wx-tile .wx-temp {font-size:2.96em;margin-left:-.04em}
+.wx-tile-icon {margin-top:auto;margin-bottom:.17em}
+.wx-tile .wx-symbol {width:1.9em;height:1.63em}
+.wx-tile b {font-weight:550}
+.wx-tile small {font-size:.87em}
+.wx-widget a {
+  position:absolute;
+  right:10%;
+  top:62%;
+  font-size:max(8px,.72em);
+  opacity:.75;
+}
+.wx-shell {
+  container:wx / inline-size;
+  height:100%;
+  position:relative;
+  display:flex;
+  overflow:hidden;
+  isolation:isolate;
+}
+.wx-back,.wx-landscape {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.wx-back {z-index:-1}
+.wx-back::before,.wx-back::after {
+  content:"";
+  position:absolute;
+  width:50%;
+  height:48%;
+  opacity:.65;
+  filter:blur(11px);
+  background:
+    radial-gradient(ellipse at 17% 56%,#f0f9ff55 10%,transparent 23%),
+    radial-gradient(ellipse at 42% 69%,#f0f9ff44 16%,transparent 34%),
+    radial-gradient(ellipse at 68% 79%,#f0f9ff44 8%,transparent 26%),
+    radial-gradient(ellipse at 0% 85%,#f0f9ff66 22%,transparent 53%);
+}
+.wx-back::before {left:4%;top:3%}
+.wx-back::after {right:-10%;top:11%;transform:scaleX(-1)}
+.wx-shell[data-sky=night] .wx-back::before,.wx-shell[data-sky=night] .wx-back::after {opacity:.18}
+.wx-shell [data-drag] {height:46px;display:flex;align-items:center;flex:none}
+.wx-side {
+  width:202px;
+  flex:none;
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  padding:0 11px 11px;
+  background:#0b213350;
+  backdrop-filter:var(--glass);
+  border-right:1px solid #071a3733;
+}
+.wx-side header {justify-content:space-between;padding:0 2px 0 6px}
+.wx-shell button:focus-visible {outline-color:white}
+.wx-side [data-wx=fold],.wx-main [data-wx=refresh],.wx-label button,.wx-search button {
+  display:grid;
+  place-items:center;
+  height:27px;
+  width:27px;
+  border-radius:6px;
+}
+.wx-shell button[data-wx]:not(:disabled):hover,.wx-search button:hover,.wx-result:hover {background:#fff2}
+.wx-search {
+  display:flex;
+  height:28px;
+  margin:2px 1px 9px;
+  align-items:center;
+  padding-left:8px;
+  border:1px solid #ffffff26;
+  border-radius:7px;
+  background:#0d204535;
+  box-shadow:inset 0 1px 2px #0001;
+}
+.wx-search:focus-within {box-shadow:0 0 0 2px #7cbdfd87;border-color:#94d3ff}
+.wx-search input {width:100%;min-width:0;color:white;color-scheme:dark;font-size:12px}
+.wx-search input::placeholder {color:#ffffffa8}
+.wx-saved,.wx-results {flex:1;overflow:auto;scrollbar-width:thin}
+.wx-results {text-align:center;color:var(--wx-soft)}
+.wx-results p {padding:8px;line-height:1.75}
+.wx-results > small {display:block;padding:9px 0}
+.wx-results .wx-return {border-radius:6px;min-height:27px;padding:0 10px}
+.wx-result {
+  display:grid;
+  width:100%;
+  gap:3px;
+  padding:8px;
+  grid-template-columns:1fr 16px;
+  text-align:left;
+  border-radius:7px;
+}
+.wx-result strong {color:white}
+.wx-result small,.wx-result strong {text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.wx-result small {grid-column:1/-1}
+.wx-city {position:relative;margin:0 0 5px}
+.wx-city [data-city] {
+  display:grid;
+  align-items:center;
+  text-align:left;
+  gap:5px;
+  width:100%;
+  padding:11px 12px;
+  border-radius:10px;
+  grid-template-columns:minmax(0,1fr) auto;
+}
+.wx-city [data-city]:hover {background:#fff1}
+.wx-city[aria-current=true] [data-city] {background:#ffffff2e;box-shadow:inset 0 0 0 .5px #ffffff18}
+.wx-city [data-city] strong,.wx-city [data-city] small,.wx-side-note {
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  overflow:hidden;
+}
+.wx-city strong {font-weight:550;font-size:15px}
+.wx-city span {font-size:23px;font-weight:300;line-height:1}
+.wx-city small {grid-column:1/-1;color:var(--wx-soft);font-size:11px}
+.wx-city [data-remove] {
+  position:absolute;
+  right:7px;
+  bottom:6px;
+  width:17px;
+  height:17px;
+  display:grid;
+  place-items:center;
+  color:white;
+  background:#182d4e8f;
+  border-radius:50%;
+  opacity:0;
+}
+.wx-city:hover [data-remove],.wx-city [data-remove]:focus-visible {opacity:1}
+.wx-side-note {font-size:11px;text-align:center;color:#e3efffc4}
+.wx-main {
+  display:flex;
+  flex-direction:column;
+  flex:1;
+  min-width:0;
+  container:wxmain / inline-size;
+}
+.wx-main header {padding:0 16px 0 18px;gap:8px}
+.wx-status {margin-left:auto;font-size:11px;color:var(--wx-soft)}
+.wx-unit {background:#05183042;border-radius:7px;display:flex;padding:2px}
+.wx-unit button {font-size:12px;border-radius:5px;width:33px;height:20px}
+.wx-unit button[aria-pressed=true] {background:#ffffff45!important;box-shadow:0 1px 2px #0002}
+.wx-scroll {flex:1;overflow:auto;scrollbar-width:thin;scrollbar-color:#fff5 transparent;overscroll-behavior:contain}
+.wx-empty {min-height:calc(100% - 46px);display:flex;align-items:center;justify-content:center;flex-direction:column;text-shadow:0 1px 4px #062e5266}
+.wx-empty svg {width:69px;height:69px;filter:drop-shadow(0 4px 9px #0e25485e)}
+.wx-empty strong {font-size:25px;font-weight:500;max-width:90%;overflow-wrap:anywhere;margin-top:8px}
+.wx-empty p {margin:9px 8px;text-align:center}
+.wx-empty button[data-wx=refresh],.wx-warning {padding:6px 12px;width:auto;border-radius:8px;background:#10244047}
+.wx-report {max-width:890px;margin:0 auto;padding:0 21px}
+.wx-now {
+  text-align:center;
+  font-size:15px;
+  text-shadow:0 1px 5px #082a4847;
+  line-height:1.3;
+  margin-bottom:16px;
+}
+.wx-now > strong {font-size:26px;font-weight:450;overflow-wrap:anywhere}
+.wx-now .wx-temp {font-size:66px;margin-bottom:3px;padding-left:.2em}
+.wx-now div:not(.wx-temp) {display:flex;align-items:center;justify-content:center;gap:6px;font-weight:500}
+.wx-now .wx-symbol {width:22px;height:20px}
+.wx-now > span {display:block;font-size:13px;font-weight:500;margin-top:3px}
+.wx-warning {margin-top:5px;font-size:12px}
+.wx-card {
+  background:var(--wx-panel);
+  border:1px solid #ffffff23;
+  backdrop-filter:blur(25px) saturate(115%);
+  box-shadow:inset 0 .5px 0 #ffffff17,0 2px 4px #0929470c;
+  border-radius:14px;
+  padding:0 14px;
+}
+.wx-label {
+  display:flex;
+  align-items:center;
+  height:32px;
+  gap:5px;
+  font-weight:500;
+  font-size:12px;
+  color:var(--wx-soft);
+}
+.wx-label button {width:23px;height:22px}
+.wx-label button:first-of-type {margin-left:auto}
+.wx-hours {
+  display:flex;
+  gap:5px;
+  overflow-x:auto;
+  border-top:1px solid #ffffff2b;
+  overscroll-behavior-x:contain;
+  scroll-snap-type:x proximity;
+  scrollbar-width:thin;
+}
+.wx-hour {
+  flex:0 0 52px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  line-height:1.2;
+  font-size:12px;
+  scroll-snap-align:start;
+  padding:10px 0 8px;
+}
+.wx-hour .wx-symbol {margin-top:6px}
+.wx-hour small {height:14px;line-height:14px}
+.wx-hour small,.wx-day small {color:#a7eaff;font-size:10px;font-weight:650}
+.wx-hour strong {font-weight:550;font-size:16px}
+.wx-detail {display:grid;grid-template-columns:1.4fr 1fr;gap:12px;margin-top:12px}
+.wx-day {display:grid;grid-template-columns:42px 25px 32px 32px 1fr 35px;align-items:center;border-top:1px solid #ffffff29;min-height:34px}
+.wx-day strong,.wx-day b {font-weight:500}
+.wx-day b {text-align:right}
+.wx-day .wx-symbol {width:23px;height:20px}
+.wx-day span {color:var(--wx-soft)}
+.wx-day div {position:relative;background:#15284563;border-radius:3px;height:4px}
+.wx-day i {position:absolute;border-radius:3px;inset:0;background:linear-gradient(90deg,#6dcdfb,#94f3cc,#ffdc6b);min-width:3px}
+.wx-day em {position:absolute;top:-1px;width:6px;height:6px;transform:translateX(-50%);border-radius:50%;background:white;box-shadow:0 0 0 2px #355575}
+.wx-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.wx-metric {display:flex;flex-direction:column;justify-content:center;min-height:76px;padding:9px 12px;gap:6px}
+.wx-metric span {font-size:11px;color:var(--wx-soft)}
+.wx-metric b {font-size:clamp(15px,2.7cqw,20px);font-weight:450;white-space:nowrap}
+.wx-credit {text-align:center;line-height:1.7;padding:15px 3px;color:#e6eeffdf;font-size:11px}
+.wx-credit a {text-decoration:underline;text-underline-offset:2px}
+.wx-folded .wx-side {background:none;border:none;position:absolute;inset:0 auto auto 0;width:115px;z-index:1}
+.wx-folded .wx-side > :not(header) {display:none}
+.wx-folded .wx-main > header {padding-left:123px}
+@container wx (max-width:690px) {
+  .wx-side {width:166px}
+  .wx-side-note {display:none}
+  .wx-city [data-city] {padding:10px}
+}
+@container wxmain (max-width:535px) {
+  .wx-detail {grid-template-columns:1fr}
+  .wx-report {padding:0 13px}
+  .wx-now .wx-temp {font-size:57px}
+  .wx-now > strong {font-size:22px}
+  .wx-status {font-size:10px}
+}
+body.opaque .wx-shell {--wx-panel:#28557a}
+body.opaque .wx-card {backdrop-filter:none}

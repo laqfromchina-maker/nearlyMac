@@ -1,0 +1,57 @@
+nearlyMac {version}  |  Windows 10 / 11 x64
+
+先试用
+
+  从开始菜单的 nearlyMac 文件夹打开“nearlyMac 窗口预览”。
+  窗口预览不接管全局快捷键、登录项、系统鼠标指针或任务栏。
+  “nearlyMac 全屏预览”可体验桌面布局和悬浮程序坞。
+  两种预览和正式桌面都能操作真实文件、硬件设置和 Windows 应用。
+  结束预览时打开启动台，点击右上角“退出美化层”。
+
+日常使用
+
+  从开始菜单或桌面快捷方式打开 nearlyMac。首次正常启动默认启用登录自启。
+  可在“系统设置 → 通用 → 登录项”关闭，已关闭的选项会保留。
+  Win + D 显示桌面，Alt + Tab 切换应用。可在设置中分别关闭。
+  临时切换到 Windows，选择菜单栏的“窗口 → 切换至 Windows”。
+  完全退出，选择左上角菜单或启动台中的“退出美化层”。
+  安装和运行都保留 Windows 资源管理器。
+
+文件与卸载
+
+  个人文件位于 Windows“文档”中的 nearlyMacfile 文件夹。
+  配置、缓存和 Mac 应用资料库位于 %LOCALAPPDATA%\LumaDesktop。
+  更新前退出正在运行的安装版和随附终端，再运行新版安装包。
+  卸载时打开 Windows“设置 → 应用”，找到 nearlyMac 并选择“卸载”。
+  卸载保留个人资料、已安装的 Windows 应用和共享的微软运行时。
+
+安装包里的组件
+
+  Microsoft Edge WebView2 是桌面所需的运行时，安装器在需要时本地补装。
+  App Store 使用 Windows 应用安装程序中的 WinGet。安装器提供可选的离线补装。
+  若系统策略限制应用包，或 WinGet 别名已关闭，商店可能不可用。
+  可检查 Windows 的“应用执行别名”，或从 Microsoft Store 更新“应用安装程序”。
+  商店安装的是 Windows 软件。下载应用、在线地图和天气等仍需联网。
+  终端使用随程序安装的 PowerShell 7，Mac 应用资料库使用随附的 7-Zip。
+  两者均放在程序的 runtimes 子目录，不修改系统 PATH。
+  Scion 是实验性兼容层，只支持部分 Mac 程序。请只试运行可信的软件。
+  安装包不含 macOS 系统、第三方 Mac 应用或个人数据。
+
+组件说明与许可
+
+  PowerShell 7.6.11    runtimes\PowerShell7\LICENSE.txt、ThirdPartyNotices.txt
+                       https://github.com/PowerShell/PowerShell/releases/tag/v7.6.11
+  7-Zip 26.06          runtimes\7-Zip\License.txt 和原始源码包 7z2606-src.7z
+                       https://github.com/ip7z/7zip/releases/tag/26.06
+  Scion 0.2.0          scion-0.2.0-windows-x64.zip 中的许可文件与第三方声明
+                       https://github.com/inigo99/scion/releases/tag/v0.2.0
+  Microsoft WebView2   https://developer.microsoft.com/microsoft-edge/webview2/
+  Microsoft WinGet     https://github.com/microsoft/winget-cli/releases/tag/v1.30.320
+
+安装失败时
+
+  若提示正在运行，请先完全退出 nearlyMac 与其随附的终端。
+  重新运行同版本安装包可修复损坏或缺失的程序文件。
+  在安装包所在文件夹打开 PowerShell，运行以下命令可在临时目录记录安装日志。
+  .\nearlyMac-{version}-Setup-x64.exe /LOG="$env:TEMP\nearlyMac-setup.log"
+  日志可能含本机路径。如需分享，请先检查个人信息。

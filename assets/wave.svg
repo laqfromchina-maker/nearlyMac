@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <title>晚潮</title>
+  <defs>
+    <linearGradient id="sunset" x1="0" y1="0" x2=".95" y2=".24">
+      <stop stop-color="#f20548"/>
+      <stop offset=".46" stop-color="#ff3349"/>
+      <stop offset="1" stop-color="#ff835b"/>
+    </linearGradient>
+    <radialGradient id="bloom" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1440 -45) rotate(-17) scale(728 420)">
+      <stop stop-color="#ffd48d"/>
+      <stop offset=".55" stop-color="#ffa671" stop-opacity=".91"/>
+      <stop offset="1" stop-color="#ff6560" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="coral" gradientUnits="userSpaceOnUse" x1="258" y1="94" x2="1655" y2="471">
+      <stop stop-color="#ff7385"/>
+      <stop offset=".29" stop-color="#ff8d70"/>
+      <stop offset=".53" stop-color="#ff6c53"/>
+      <stop offset=".79" stop-color="#ff3344"/>
+      <stop offset="1" stop-color="#fa1749"/>
+    </linearGradient>
+    <linearGradient id="poppy" gradientUnits="userSpaceOnUse" x1="640" y1="155" x2="874" y2="725">
+      <stop stop-color="#ff0d39"/>
+      <stop offset=".46" stop-color="#f50743"/>
+      <stop offset=".88" stop-color="#da0853"/>
+      <stop offset="1" stop-color="#a50765"/>
+    </linearGradient>
+    <radialGradient id="flare" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(2030 140) rotate(-26) scale(1264 410)">
+      <stop stop-color="#ff3348"/>
+      <stop offset=".53" stop-color="#ff1647" stop-opacity=".92"/>
+      <stop offset="1" stop-color="#ff324f" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="foam" gradientUnits="userSpaceOnUse" x1="8" y1="279" x2="1851" y2="602">
+      <stop stop-color="#ffb5a5"/>
+      <stop offset=".18" stop-color="#ffe4d7"/>
+      <stop offset=".4" stop-color="#fff5ec"/>
+      <stop offset=".58" stop-color="#fff"/>
+      <stop offset=".82" stop-color="#f1ffff"/>
+      <stop offset="1" stop-color="#ffd4d2"/>
+    </linearGradient>
+    <linearGradient id="swell" gradientUnits="userSpaceOnUse" x1="210" y1="470" x2="1760" y2="948">
+      <stop stop-color="#16c7f5"/>
+      <stop offset=".35" stop-color="#179ffd"/>
+      <stop offset=".59" stop-color="#52dafa"/>
+      <stop offset=".84" stop-color="#41c5fa"/>
+      <stop offset="1" stop-color="#1885fc"/>
+    </linearGradient>
+    <radialGradient id="mist" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1368 557) rotate(-23) scale(1030 230)">
+      <stop stop-color="#cdfbff"/>
+      <stop offset="1" stop-color="#effaff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="current" gradientUnits="userSpaceOnUse" x1="487" y1="430" x2="814" y2="1123">
+      <stop stop-color="#0e9ffc"/>
+      <stop offset=".43" stop-color="#0878fc"/>
+      <stop offset=".79" stop-color="#1547ea"/>
+      <stop offset="1" stop-color="#0c28af"/>
+    </linearGradient>
+    <radialGradient id="reef" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1962 637) rotate(-21) scale(880 468)">
+      <stop stop-color="#16b9ff"/>
+      <stop offset="1" stop-color="#006bff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="deep" gradientUnits="userSpaceOnUse" x1="538" y1="586" x2="395" y2="1102">
+      <stop stop-color="#1b50ec"/>
+      <stop offset=".52" stop-color="#1236ca"/>
+      <stop offset="1" stop-color="#07177a"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sunset)" d="M0 0H1920V1080H0Z"/>
+  <path fill="url(#bloom)" d="M0 0H1920V1080H0Z"/>
+  <path fill="url(#coral)" d="M0 0H206C421 45 558 184 805 228C1230 304 1320 73 1920 18V1080H0Z"/>
+  <path fill="url(#poppy)" d="M0 40C376 86 531 389 845 441C1280 513 1446 124 1920 96V1080H0Z"/>
+  <path fill="url(#flare)" d="M0 0H1920V1080H0Z"/>
+  <path fill="url(#foam)" d="M0 228C391 286 540 584 881 641C1283 708 1486 363 1920 303V1080H0Z"/>
+  <path fill="url(#swell)" d="M0 254C330 302 536 609 872 671C1322 754 1530 460 1920 387V1080H0Z"/>
+  <path fill="url(#mist)" d="M0 254C330 302 536 609 872 671C1322 754 1530 460 1920 387V1080H0Z"/>
+  <path fill="url(#current)" d="M0 333C302 353 553 720 865 795C1256 889 1665 618 1920 596V1080H0Z"/>
+  <path fill="url(#reef)" d="M0 333C302 353 553 720 865 795C1256 889 1665 618 1920 596V1080H0Z"/>
+  <path fill="url(#deep)" d="M0 477C400 517 613 1003 1053 1003C1412 1003 1650 854 1920 909V1080H0Z"/>
+</svg>

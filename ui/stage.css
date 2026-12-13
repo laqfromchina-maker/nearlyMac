@@ -1,0 +1,47 @@
+/* The shelf floats, it never reduces an application's work area. */
+#windows>.stage-away {visibility:hidden!important;pointer-events:none!important}
+.nm-stage {
+  --slot:clamp(72px,min(16.6vh,11.8vw),152px);
+  --tile-w:clamp(86px,10.2vw,146px);
+  z-index:34;position:absolute;left:0;top:calc(50% - 13px);
+  transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;align-items:flex-start;
+  justify-content:center;padding:0 6px 0 0;isolation:isolate;
+}
+.nm-stage.st-folded {width:4px;padding:0;overflow:hidden}
+.st-folded .st-cell {visibility:hidden}
+.st-cell {
+  display:block;position:relative;width:calc(var(--tile-w) + 35px);height:var(--slot);
+  padding:0;text-align:left;overflow:visible;
+}
+.st-fan{
+  display:block;position:absolute;left:17px;top:50%;
+  --max-h:calc(var(--slot) - 25px);
+  width:min(var(--tile-w), calc(var(--max-h) * var(--st-ratio)));
+  aspect-ratio:var(--st-ratio);
+  transform-origin:left center;
+  transform:translateY(-50%) perspective(430px) rotateY(26deg) skewY(var(--tilt));
+  filter:drop-shadow(2px 6px 6px #0005);transition:transform .23s cubic-bezier(.16,.88,.25,1),filter .2s;
+}
+.st-cell:hover .st-fan,.st-cell:focus-visible .st-fan{
+  transform:translateY(-50%) perspective(430px) rotateY(5deg) scale(1.05);
+  filter:drop-shadow(2px 9px 10px #0006);
+}
+.st-page,.st-back{
+  display:block;position:absolute;inset:0;overflow:hidden;
+  border-radius:7px;background:var(--panel);box-shadow:0 0 0 .7px #cbdced9c,inset 0 1px #fff3;
+}
+.st-page img{display:block;width:100%;height:100%;object-fit:cover}
+.st-back{transform:translate(7px,-6px) scale(.96);background:var(--surface);opacity:.73}
+.st-fallback{display:flex;align-items:center;justify-content:center;height:100%;position:relative;
+  background:linear-gradient(to bottom,#ffffff50 17%,transparent 17%),var(--lg-bloom,linear-gradient(125deg,#d0dffa3c,transparent)),var(--panel)}
+.st-fallback b{position:absolute;top:6%;left:5px;width:4px;height:4px;border-radius:4px;background:#ff6157;box-shadow:6px 0 #ffbc2e,12px 0 #28c840}
+.st-fallback small{-webkit-line-clamp:2;display:-webkit-box;-webkit-box-orient:vertical;max-height:2.9em;
+  overflow:hidden;text-align:center;overflow-wrap:anywhere;line-height:1.45;font-size:10px;font-weight:600;margin:0 8px}
+.st-native .st-fan,.st-native:hover .st-fan,.st-native:focus-visible .st-fan{transform:translateY(-50%)}
+.st-native:hover .st-page{box-shadow:0 0 0 2px #ffffffe8}
+.st-icon{position:absolute;left:7px;bottom:7px;width:clamp(25px,3vw,39px);aspect-ratio:1;display:grid;place-items:center;
+  filter:drop-shadow(0 1px 5px #0004);transition:transform .16s}
+.st-icon>*{display:block;width:100%;height:100%;object-fit:contain}
+.st-cell:hover .st-icon{transform:scale(1.08)}
+.st-cell em{position:absolute;left:38px;bottom:5px;border-radius:12px;padding:1px 5px;font:600 10px/14px 'Segoe UI';color:white;background:#20212be6;box-shadow:0 1px 3px #0003}
+@media (max-height:690px){.nm-stage{--slot:min(15.6vh,110px);top:calc(50% - 22px)}}

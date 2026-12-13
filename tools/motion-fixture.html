@@ -1,0 +1,106 @@
+<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:">
+<style>
+body{margin:0;color:#24242b;background:linear-gradient(130deg,#247daa,#3b284a);font:16px 'Microsoft YaHei UI',sans-serif}
+#window{position:absolute;left:40px;top:50px;width:715px;height:533px;display:grid;grid-template-columns:197px 1fr;border-radius:20px;overflow:hidden}
+.motion-copy{display:grid!important}
+.motion-hidden{opacity:0}
+aside{padding:21px 14px;background:linear-gradient(165deg,#e6dde4,#aed6e4)}
+b{display:inline-block;background:tomato;border-radius:50%;width:13px;height:13px;margin:0 3px}
+aside p{padding:9px;margin:6px;border-radius:7px}
+aside p:first-of-type{background:#087dfc;color:white;margin-top:32px}
+main{padding:30px;background:#eef0f7}
+main h2{margin:0 0 25px;font-size:23px}
+main div{background:white;border-radius:15px;overflow:hidden;padding:0 12px}
+main p{padding:13px 10px;margin:0;border-bottom:1px solid #e8e8ed}
+.visual{height:110px;margin-bottom:12px;background:linear-gradient(60deg,#2c4dc6 27%,#3571eb 27% 38%,#efb968 38% 55%,#fc565d 55%)}
+</style>
+<div id="windows"><section id="window" class="win" data-app="settings"><aside><b></b><b style="background:#fbbe34"></b><b style="background:#22be56"></b><p>外观</p><p>墙纸</p><p>桌面与程序坞</p><p>台前调度</p><p>显示器</p><p>声音</p><p>通知</p><p>网络</p></aside><main><h2>系统设置</h2><div class="visual"></div><div><p>外观</p><p>强调色</p><p>液态玻璃强度</p><p>减弱动态效果</p><p>降低透明度</p><p>切换窗口</p></div></main></section></div>
+<script>
+/* motion */
+const report = msg => window.ipc.postMessage(msg);
+const log = x => report('log:'+JSON.stringify(x));
+onerror=(msg,_,l,c,e)=>report(msg + ':' + l + ':' + c+':'+e?.stack);
+const root=document.querySelector('#window'),target={x:794,y:684,size:66};
+const shape=[0,.29,.42,.55,.68,.82], samples=[];
+const sheet=document.createElement('canvas'),out=sheet.getContext('2d');
+sheet.width=1164;sheet.height=640;
+const W=388,H=320;
+let a,dt=[],last=0,mode='shape',drawn=0;
+// Sample the real shader at the same six positions at any refresh rate.
+// Only the first shape check uses a synthetic clock. Restore the original
+// requestAnimationFrame before measuring timings or testing live reversal.
+const clock=window.requestAnimationFrame.bind(window);
+let frameIndex=0;
+function shapeClock(callback){
+  if(callback.name!=='draw')return clock(callback);
+  return clock(()=>callback(1000+(shape[frameIndex++]??1.01)*492));
+}
+const proto=WebGL2RenderingContext.prototype,draw=proto.drawArrays;
+proto.drawArrays=function(...args){
+  draw.apply(this,args);
+  drawn++;
+  if(!a)return;
+  if(mode==='timing'){
+    const t=performance.now();
+    if(last)dt.push(t-last);
+    last=t;
+  }
+  if(mode!=='shape'||samples.length>=shape.length||a.p+.002<shape[samples.length])return;
+  const n=samples.length,gl=this;
+  const x=(n%3)*W,y=Math.floor(n/3)*H,canvas=gl.canvas;
+  const left=parseFloat(canvas.style.left),top=parseFloat(canvas.style.top);
+  const sx=Number.parseFloat(canvas.style.width),sy=Number.parseFloat(canvas.style.height);
+  out.fillStyle='#192137';out.fillRect(x,y,W,H);out.fillStyle='#263a56';out.fillRect(x+5,y+5,W-10,H-10);
+  out.drawImage(canvas,x+10+(left-30)*.44,y+8+(top-40)*.44,sx*.44,sy*.44);
+  out.fillStyle='#f8c059';out.fillRect(x+10+(.44*(target.x-30))-7,y+8+.44*(target.y-40),14,11);
+  out.fillStyle='white';out.font='13px Segoe UI';out.fillText((a.p*100).toFixed(0)+'%',x+12,y+H-12);
+  // Compare both edges of an identical physical scanline across several frames.
+  const row=520,buf=new Uint8Array(canvas.width*4);
+  gl.readPixels(0,canvas.height-1-Math.floor((row-top)*canvas.height/sy),canvas.width,1,gl.RGBA,gl.UNSIGNED_BYTE,buf);
+  let min=canvas.width,max=-1;
+  for(let i=0;i<canvas.width;i++)if(buf[i*4+3]>80){min=Math.min(i,min);max=i;}
+  samples.push({p:+a.p.toFixed(3),min,max});
+};
+function run(open,reverse=false){
+  return new Promise((ok,fail)=>{
+    a=WindowMotion.start(root,open,target);
+    a.onfinish=()=>ok();
+    a.oncancel=()=>fail(Error('unexpected cancellation'));
+    if(reverse)setTimeout(()=>a.reverse(),166);
+  });
+}
+(async()=>{
+  const ready=WindowMotion.init();
+  log({ready,version:navigator.userAgent,dpr:devicePixelRatio});
+  const idle=[];
+  const tick=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+  let t0=await tick();
+  for(let i=0;i<24;i++){const t=await tick();idle.push(t-t0);t0=t;}
+  idle.sort((a,b)=>a-b);
+  const context=document.querySelector('canvas.motion-canvas')?.getContext('webgl2');
+  const extension=context?.getExtension('WEBGL_debug_renderer_info');
+  log({idleMedian:idle[12],idle95:idle[22],accelerator:extension?context.getParameter(extension.UNMASKED_RENDERER_WEBGL):'unreported'});
+  if(ready)window.requestAnimationFrame=shapeClock;
+  try { await run(false); } finally { window.requestAnimationFrame=clock; }
+  if(!ready){log('fallback completed');return report('ok');}
+  log({drawn,samples});
+  if(samples.length!==shape.length)throw Error('Missing GPU samples');
+  report('sample:'+sheet.toDataURL('image/png').split(',')[1]);
+  const comparable=samples.filter(s=>s.p>=.285&&s.p<=.715);
+  if(comparable.length<2||comparable.some(s=>s.max-s.min<18||Math.abs(s.min-comparable[0].min)>2||Math.abs(s.max-comparable[0].max)>2))
+    throw Error('S-wall drift after entry ramp');
+  mode='timing';
+  for(const direction of [true,false,true]){
+    last=0;
+    await run(direction);
+  }
+  dt.sort((a,b)=>a-b);
+  log({frames:dt.length+1,median:dt[Math.floor(dt.length*.5)],p95:dt[Math.floor(dt.length*.95)]});
+  mode='reverse';
+  await run(false,true);
+  if(a.p!==0||root.classList.contains('motion-hidden'))throw Error('reversal did not restore window');
+  a=WindowMotion.start(root,true,target);a.cancel();
+  if(root.classList.contains('motion-hidden')||document.querySelector('.motion-copy'))throw Error('abandoned frame');
+  report('ok');
+})().catch(err=>report(String(err)));
+</script>

@@ -1,0 +1,253 @@
+/* Material recipes live on the existing surfaces. No additional hit targets
+   or screen-sized effects. The main and native strip WebViews share these. */
+body.liquid {
+  --liquid: .65;
+  --lg-clear: .4225;
+  --lg-light: calc(.18 + .78 * var(--liquid));
+  --lg-white: rgb(255 255 255 / var(--lg-light));
+  --lg-glow: rgb(255 255 255 / calc(.035 + .19 * var(--liquid)));
+  --lg-rim: rgb(255 255 255 / calc(.16 + .66 * var(--liquid)));
+  --lg-shade: rgb(25 40 70 / calc(.03 + .18 * var(--liquid)));
+  --lg-tint: 246 249 255;
+  --lg-inset: inset 0 1.25px 1.3px var(--lg-rim), inset 0 -1.5px 1.5px var(--lg-shade),
+    inset 1px 0 2px var(--lg-glow), inset -1px 0 2px var(--lg-glow),
+    inset 0 4px 9px rgb(255 255 255 / calc(.15 * var(--lg-clear))),
+    inset 0 -5px 9px rgb(219 242 255 / calc(.18 * var(--lg-clear)));
+  --lg-bloom: linear-gradient(148deg, var(--lg-glow), transparent 35% 74%, #ebf4ff0d);
+  --lg-sat: saturate(calc(108% + 104% * var(--liquid))) contrast(calc(100% + 6% * var(--liquid)));
+  --glass: blur(calc(11px + 25px * var(--liquid) - 13px * var(--lg-clear))) var(--lg-sat);
+  --panel: rgb(var(--lg-tint) / calc(.89 - .38 * var(--liquid) - .12 * var(--lg-clear)));
+  --lg-popup: rgb(var(--lg-tint) / calc(.94 - .34 * var(--liquid) - .055 * var(--lg-clear)));
+  --lg-paper: color-mix(in srgb, var(--surface) calc(99% - 26% * var(--liquid)), transparent);
+  --lg-toolbar: linear-gradient(to bottom, var(--lg-glow), transparent 85%),
+    color-mix(in srgb, var(--surface) 36%, transparent);
+}
+body.dark.liquid {
+  --lg-light: calc(.14 + .56 * var(--liquid));
+  --lg-glow: rgb(225 235 255 / calc(.025 + .09 * var(--liquid)));
+  --lg-rim: rgb(242 247 255 / calc(.08 + .39 * var(--liquid)));
+  --lg-shade: #02071242;
+  --lg-tint: 31 33 41;
+  --panel: rgb(var(--lg-tint) / calc(.95 - .37 * var(--liquid) - .10 * var(--lg-clear)));
+  --lg-popup: rgb(var(--lg-tint) / calc(.98 - .35 * var(--liquid)));
+}
+
+/* Restrict moving reflections to the thin optical edge. Keep text, images,
+   window grips and interactive descendants completely unfiltered. */
+.liquid :is(#widgets .widget, .searchBox) { position: relative; }
+.liquid :is(#widgets .widget, #dock, #popup.control, .searchBox, #appSwitch,
+            .launchDrawer, .win:not(.zoomed))::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  border-radius: inherit;
+  padding: calc(.7px + .8px * var(--lg-clear));
+  background:
+    radial-gradient(150px 112px at var(--glint, 14% 0%), #fff, transparent 90%),
+    linear-gradient(135deg, #fff 1%, #ffffff49 24%, #fff1 48%, #ffffff98 79%, #fff 100%);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: var(--lg-light);
+  z-index: 10;
+  pointer-events: none;
+}
+.liquid #widgets .widget {
+  background: var(--lg-bloom), var(--panel);
+  backdrop-filter: blur(calc(7px + var(--liquid) * 14px - 8px * var(--lg-clear))) var(--lg-sat) var(--lens-tile,);
+  -webkit-mask-image: -webkit-radial-gradient(white,black);
+  border-radius: 22.5%;
+  box-shadow: var(--lg-inset), inset 0 4px 10px var(--lg-glow),
+    inset 0 -3px 8px #18325b0b, 0 7px 21px #08152925, 0 1px 3px #0001;
+}
+.liquid #widgets .widget::after { padding: calc(.7px + 1.3px * var(--lg-clear)); }
+.liquid #widgets .widget::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: '';
+  z-index: 2;
+  pointer-events: none;
+  background:
+    radial-gradient(135px 93px at var(--glint, 20% 0%), #fff2, transparent 87%),
+    linear-gradient(176deg, var(--lg-glow), transparent 19%, transparent 85%, #f6faff0d);
+}
+.liquid #widgets .clock > svg circle:first-child { fill: rgb(255 255 255 / calc(1 - .62 * var(--liquid))); }
+.liquid #widgets .clock > svg { filter: drop-shadow(0 1px 2px #10234225); }
+.liquid #widgets .su-w-reminders > button { background: color-mix(in srgb, var(--surface) 30%, transparent); }
+.liquid #widgets .su-w-stickies > button { opacity: calc(1 - .16 * var(--liquid)); }
+/* Preserve the weather-dependent colour instead of applying the generic
+   panel tint, and let a little of the live backdrop show through. */
+.liquid #widgets .wx-widget {
+  z-index: 0;
+  background: #1933574a;
+  text-shadow: 0 1px 3px #132f5366;
+}
+.liquid #widgets .wx-widget::before {
+  background: var(--wx-sky);
+  z-index: -1;
+  opacity: calc(1 - .43 * var(--liquid));
+}
+
+/* The glass layer ends at the Dock's own rounded corners. Magnified icons,
+   insertion indicators and tooltips keep their existing stacking contexts. */
+body.liquid:not(.opaque) #dock {
+  --lg-dock: color-mix(in srgb, white var(--dock-alpha, 31%), transparent);
+  background:
+    radial-gradient(165px 85px at var(--glint, 18% 0%), var(--lg-glow), transparent),
+    var(--lg-bloom), var(--lg-dock);
+  border-color: #ffffff47;
+  backdrop-filter: blur(calc(5px + 16px * var(--liquid))) var(--lg-sat) var(--lens-dock,);
+  box-shadow: var(--lg-inset), inset 0 -4px 7px #edf5ff1a,
+    inset 0 5px 10px #fff1, 0 0 0 .6px #10162c24, 0 5px 17px #091c3a40;
+}
+body.dark.liquid:not(.opaque) #dock {
+  --lg-dock: color-mix(in srgb, #191b24 calc(var(--dock-alpha, 31%) + 16%), transparent);
+  border-color: #ffffff29;
+}
+body.strip.liquid:not(.opaque) #dock {
+  --lg-dock: color-mix(in srgb, #ecf2ff calc(27% - 22% * var(--lg-clear) + var(--dock-alpha, 31%) * .78), transparent);
+  isolation:isolate;
+  backdrop-filter: none;
+}
+body.strip.dark.liquid:not(.opaque) #dock {
+  --lg-dock: color-mix(in srgb, #171924 calc(37% - 26% * var(--lg-clear) + var(--dock-alpha, 31%) * .78), transparent);
+}
+/* A native transparent WebView cannot sample another program. Refract the
+   selected wallpaper in the housing only. Fade that reflection over an app
+   so its real pixels still show through. Never clip icons or hit regions. */
+body.strip.liquid:not(.opaque) #dock:not(.drop-active)::before {
+  content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:-1;
+  background:var(--lg-wall,none) no-repeat center 96% / max(100vw,165vh) auto;
+  filter:blur(calc(5px + 4px * var(--liquid))) var(--lg-sat) var(--lens-dock,);
+  clip-path:inset(0 round calc(var(--dock-size) * .37 - 1px));
+  opacity:calc(.12 + .42 * var(--liquid));
+}
+body.strip.liquid:not(.opaque).over-app #dock:not(.drop-active)::before {opacity:calc(.04 + .14 * var(--liquid))}
+body.liquid:not(.opaque) #dock::after {
+  padding:calc(1px + 1.1px * var(--lg-clear));
+  background:radial-gradient(160px 100px at var(--glint,18% 0%),white,transparent 90%),
+    linear-gradient(166deg,#ffffffe6,#ffffff40 25%,#fff8 39%,#fff1 61%,#ffffff9c 82%,#fffe);
+}
+.liquid #dock.drop-active {
+  outline: 2px solid #fffc;
+  outline-offset: 1px;
+}
+.liquid #dock hr { background: var(--lg-shade); box-shadow: 1px 0 #fff4; }
+.liquid #bar {
+  background:
+    radial-gradient(170px 47px at var(--glint, 17% 0%), #fff2, transparent),
+    linear-gradient(#ffffff0e, transparent 47%),
+    rgb(13 17 35 / calc(.48 - .20 * var(--liquid)));
+  backdrop-filter: blur(calc(8px + 19px * var(--liquid))) saturate(165%) brightness(.9);
+  box-shadow: inset 0 -1px var(--lg-glow), 0 1px 3px #10152a0e;
+  text-shadow: 0 1px 3px #02061b66;
+}
+.liquid #bar button:hover { background-color: #ffffff1a; }
+.liquid #bar button:is([aria-expanded='true'],:active) {
+  background: #ffffff33;
+  box-shadow: inset 0 0 0 .75px #fff3;
+}
+
+/* Window sidebars share one blur per surface. Preserve opaque reading areas
+   for files, mail, editing and browser content. */
+.liquid .win:not(.zoomed) { border-radius: 16px; }
+.liquid .win.front:not(.zoomed) {
+  box-shadow: 0 22px 56px #080f2440, 0 7px 19px #050c221f, 0 0 0 .75px #0f172c47;
+}
+.liquid .win:not(.zoomed)::after { box-shadow: none; }
+.liquid .win:not(.front)::after { opacity: calc(.60 * var(--lg-light)); }
+.liquid .win :is(.settingsApp,.fd-shell,.ml,.mv,.md-shell:not(.md-folded) .md-side,
+                 .su-tasks aside,.su-contacts aside,.nt-side) {
+  background: var(--lg-bloom), var(--panel);
+}
+.liquid .win .settingsApp > section {
+  background: color-mix(in srgb, var(--surface) calc(72% - 29% * var(--liquid) - 29% * var(--lg-clear)), transparent);
+}
+.liquid .win :is(.settingsApp,.mc-shop,.at-shell,.wb-shell) {
+  --muted:color-mix(in srgb,var(--fg) 72%,transparent);
+}
+.win :is(.mc-shop,.at-shell,.wb-shell){backdrop-filter:var(--glass)}
+.liquid .win :is(.mc-shop,.at-shell,.wb-shell){
+  background:var(--lg-bloom),color-mix(in srgb,var(--panel) 84%,var(--surface));
+}
+.liquid .win .settingsApp aside {
+  background:linear-gradient(123deg,var(--lg-glow),transparent 51%,rgb(var(--lg-tint) / .06));
+  border-color:var(--lg-shade);
+  box-shadow:inset -1px 0 var(--lg-glow);
+}
+.liquid .win .settingsApp .setGroup {
+  background:linear-gradient(142deg,var(--lg-glow),transparent 49%),
+    color-mix(in srgb,var(--surface) calc(79% - 26% * var(--liquid) - 23% * var(--lg-clear)),transparent);
+  border:1px solid rgb(255 255 255 / calc(.08 + .25 * var(--liquid)));
+  border-radius:calc(11px + 7px * var(--liquid));
+  box-shadow:inset 0 1px 1px var(--lg-glow),0 2px 6px #0e162a08;
+}
+.liquid .win .settingsApp > section > header {
+  border-bottom-color:transparent;
+}
+.liquid .win .fd-bar,
+.liquid .win .settingsApp > section > header,
+.liquid .win .md-main > header,
+.liquid .win .ml-head,
+.liquid .win .mv > header { background: var(--lg-toolbar); }
+.liquid .win :is(.su-clock,.su-text,.ex-cal,.safariApp) {
+  background: var(--lg-bloom), var(--lg-paper);
+  backdrop-filter: var(--glass);
+}
+.liquid .win :is(.su-clock,.su-text,.ex-cal,.safariApp) > header[data-drag] {
+  background: var(--lg-toolbar);
+}
+.liquid .win :is(.setGroup,.wx-card) {
+  box-shadow: inset 0 1px var(--lg-glow), 0 1px 3px #17182306;
+}
+.liquid .win .wx-card { border: 1px solid #f4fbff22; }
+.liquid .win .traffic button { box-shadow: inset 0 1px 1.5px #fff5, inset 0 0 0 .65px #0002; }
+
+/* Floating controls use more tint than the Dock, especially over text. */
+.liquid :is(#popup, #toast, .searchBox, #appSwitch, #dockTip) {
+  background: var(--lg-bloom), var(--lg-popup);
+  box-shadow: var(--lg-inset), 0 11px 32px #07122b2e, 0 2px 6px #0c193025,
+    0 0 0 .6px #242b4033;
+  border-color: #ffffff30;
+  backdrop-filter: var(--glass);
+}
+.liquid #popup:is(.control,.date,.notices) {
+  backdrop-filter: blur(calc(11px + 19px * var(--liquid))) var(--lg-sat) var(--lens-popup,);
+  border-radius: 23px;
+}
+.liquid #popup.control {
+  background: radial-gradient(220px 115px at var(--glint, 16% 0%), var(--lg-glow), transparent),
+    var(--lg-bloom), var(--panel);
+}
+.liquid #popup.control section {
+  border-radius: 15px;
+  background: linear-gradient(155deg, var(--lg-glow), transparent),
+    color-mix(in srgb, var(--surface) calc(60% - 33% * var(--liquid)), transparent);
+  box-shadow: inset 0 .8px 1px var(--lg-rim), inset 0 0 0 .6px #ffffff28,
+    0 1px 2px #07122a10, 0 3px 9px #11183109;
+}
+.liquid #popup.control button i { box-shadow: inset 0 1px 1px #fff3, 0 1px 1px #0001; }
+.liquid #popup.control button:hover i { filter: brightness(1.09); }
+.liquid #popup.menu button:hover { box-shadow: inset 0 1px #fff2; }
+.strip.liquid :is(#appSwitch, #dockTip) {
+  background: var(--lg-bloom), rgb(var(--lg-tint) / .91);
+  backdrop-filter: none;
+}
+
+/* Explicit accessibility choices take precedence, including on the secondary
+   WebView and components with their own pre-existing backdrop filters. */
+body.glassSolid { --glass: none; --panel: var(--surface); }
+body.glassSolid #bar { background: #282b35; backdrop-filter: none; }
+body.glassSolid #dock, body.glassSolid.dark #dock, body.glassSolid.strip:not(.opaque) #dock,
+body.glassSolid .settingsApp, body.glassSolid #widgets .month {
+  background: var(--surface);
+  backdrop-filter: none;
+}
+body.glassSolid .wx-card, body.glassSolid #dockTip { backdrop-filter: none; }
+@supports not (mask-composite: exclude) {
+  .liquid :is(#widgets .widget, #dock, #popup.control, .searchBox, #appSwitch,
+              .launchDrawer, .win:not(.zoomed))::after {
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--lg-rim);
+  }
+}

@@ -1,0 +1,654 @@
+.settingsApp,
+.safariApp {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+}
+.settingsApp {
+  display: grid;
+  grid-template-columns: clamp(180px, 27%, 225px) minmax(0,1fr);
+  grid-template-rows: minmax(0,1fr);
+  container: settings / inline-size;
+  background: color-mix(in srgb, var(--panel) 83%, transparent);
+  backdrop-filter: var(--glass);
+}
+.settingsApp aside {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0 12px;
+  border-right: 1px solid var(--line);
+  overflow: hidden;
+}
+.settingsApp aside > [data-drag] {
+  display: flex;
+  align-items: center;
+  flex: 0 0 50px;
+  padding-left: 7px;
+}
+.setSearch {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  background: #8881;
+  color: var(--muted);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 3px #0000000a;
+}
+.setSearch:focus-within,
+.address:focus-within {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.setSearch input {
+  width: 100%;
+  min-width: 0;
+  color: var(--fg);
+}
+.settingsApp .profile,
+.setTab {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  padding: 5px 8px;
+  border-radius: 7px;
+  margin: 2px 0;
+}
+.settingsApp .profile {
+  margin: 11px 0 16px;
+  font-weight: 600;
+  font-size: 15px;
+}
+.profile span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.setChooser {
+  margin: 8px -11px 0;
+  padding: 0 11px 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.setChooser::-webkit-scrollbar {width:5px}
+.setChooser .profile {margin:0 0 9px;min-width:0}
+.setChooser .profile i {width:37px;height:37px;font-size:20px}
+.setChooser .profile span {font-size:14px;min-width:0}
+.setChooser .setTab {font-size:13px;font-weight:450}
+.setChooser .setTab i {position:relative;overflow:hidden}
+.setChooser .setTab i:before {
+  content:"";
+  position:absolute;
+  inset:0;
+  background:linear-gradient(145deg,#fff3,transparent 58%,#0001);
+}
+.setChooser .setTab[data-tab="general"],
+.setChooser .setTab[data-tab="center"],
+.setChooser .setTab[data-tab="privacy"] {margin-top:11px}
+.setChooser:has(button[hidden]) button.setTab {margin-top:2px}
+.setChooser .profile.chosen {color:white;background:var(--accent)}
+.setChooser .profile.chosen small {color:#fffd}
+.profile small,
+.setRow small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+  margin-top: 3px;
+}
+.setTab i,
+.profile i {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: white;
+  box-shadow:
+    inset 0 1px 1px #fff3,
+    0 1px 2px #0001;
+}
+.profile i {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: linear-gradient(160deg, #aeb6cd, #687489);
+  font-size: 23px;
+  font-weight: 500;
+  font-style: normal;
+}
+.setTab:hover,
+.settingsApp .profile:hover {
+  background: #8882;
+}
+.setTab.chosen {
+  color: white;
+  background: var(--accent);
+}
+.settingsApp > section {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: 54px 1fr;
+  background: color-mix(in srgb, var(--surface) 96%, var(--fg));
+}
+.settingsApp header,
+.safariApp header {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 0 14px;
+}
+.settingsApp header button,
+.safariApp header > button,
+.safariApp .address > button {
+  display: grid;
+  width: 29px;
+  height: 29px;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.settingsApp header button:enabled:hover,
+.safariApp header > button:enabled:hover,
+.safariApp .address > button:enabled:hover {
+  background: #8882;
+}
+.settingsApp header b {
+  font-size: 16px;
+  margin-left: 10px;
+}
+.setPage {
+  padding: 3px max(22px,calc((100% - 894px)/2)) 24px;
+  overflow: auto;
+  min-height: 0;
+  min-width: 0;
+  overscroll-behavior: contain;
+}
+@container settings (min-width:1200px) {
+  .settingsApp > section > header {padding-inline:max(14px,calc((100% - 910px)/2))}
+}
+.setGroup {
+  background: color-mix(in srgb, var(--surface) 79%, transparent);
+  border: 1px solid color-mix(in srgb, var(--fg) 10%, transparent);
+  border-radius: 11px;
+  padding: 0 12px;
+  margin: 0 0 17px;
+}
+.setRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  min-height: 43px;
+  padding: 10px 0;
+  width: 100%;
+  text-align: left;
+}
+.setRow + .setRow {
+  border-top: 1px solid color-mix(in srgb, var(--fg) 8%, transparent);
+}
+button.setRow:hover {
+  color: var(--accent);
+}
+.setRow input[type='checkbox'] {
+  appearance: none;
+  flex-shrink: 0;
+  width: 31px;
+  height: 19px;
+  border-radius: 18px;
+  background: #8887;
+  padding: 2px;
+  margin: 0;
+  transition: 0.18s;
+}
+.setRow input[type='checkbox']:checked {
+  background: var(--accent);
+}
+.setRow input[type='checkbox']:before {
+  display: block;
+  content: '';
+  border-radius: 50%;
+  height: 15px;
+  width: 15px;
+  background: white;
+  box-shadow: 0 1px 4px #0004;
+  transition: 0.18s;
+}
+.setRow input[type='checkbox']:checked:before {
+  transform: translateX(12px);
+}
+.setRow input:disabled {
+  opacity: 0.5;
+}
+.setRow input[type='range'] {
+  width: 56%;
+}
+.setPage .setRow:focus-within:not(:has(input[type=range])) {
+  outline: 2px solid color-mix(in srgb,var(--accent) 45%,transparent);
+  border-radius:6px;
+  outline-offset:2px;
+}
+.setSlider {
+  display:flex;
+  align-items:center;
+  gap:7px;
+  width:52%;
+}
+.setSlider output {
+  color:var(--muted);
+  font-size:12px;
+  text-align:right;
+  font-variant-numeric:tabular-nums;
+  flex:0 0 44px;
+}
+.setSlider input[type=range] {flex:1;min-width:0}
+.setRow select {
+  min-width:108px;
+  color:var(--fg);
+  border:1px solid var(--line);
+  border-radius:7px;
+  background:var(--surface);
+  box-shadow:0 1px 2px #0001;
+  font-size:12px;
+  padding:4px;
+}
+.setPage h3:first-child {margin-top:3px}
+.setRow > span {min-width:0}
+.setRow small {white-space:normal;overflow-wrap:anywhere}
+.setAccount {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  padding:0 0 18px;
+}
+.setAccount h2 {
+  font-weight:600;
+  margin:6px auto 2px;
+  font-size:21px;
+  max-width:100%;
+  overflow-wrap:anywhere;
+}
+.setAccount small,.setFinderHead small {
+  color:var(--muted);
+  display:block;
+  font-size:12px;
+}
+.setAccount i {
+  width:82px;
+  height:82px;
+  display:grid;
+  place-items:center;
+  border-radius:50%;
+  background:linear-gradient(145deg,#b3c9e6,#807baf);
+  box-shadow:inset 0 1px 3px #fff5,0 1px 5px #0002;
+  color:#fff;
+  font:500 41px "Segoe UI","Microsoft YaHei UI",sans-serif;
+}
+.setCloud,.setMicrosoft {gap:12px}
+.setCloud span,.setMicrosoft span {flex:1}
+.setCloud svg:first-child {color:#1489fa}
+.setMicrosoft i {
+  width:10px;height:10px;
+  margin:0 12px 12px 0;
+  background:#f25022;
+  box-shadow:12px 0 #7fba00,0 12px #00a4ef,12px 12px #ffb900;
+}
+.setNetwork:before {
+  content:"";display:inline-block;width:8px;height:8px;
+  background:#ff8e27;border-radius:50%;margin-right:6px;
+}
+.setNetwork.online:before {background:#33c460}
+.setNoMatch {
+  text-align:center;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  color:var(--muted);
+  margin-top:28%;
+}
+.setFound {background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:5px}
+.setFinderHead {display:flex;align-items:center;gap:12px;margin:6px auto 18px}
+.setFinderHead svg {width:58px;height:58px}
+.setFinderHead b {font-weight:600;font-size:18px}
+.setFinderHead small {margin-top:4px}
+@container settings (width < 660px) {
+  .setPage {padding-inline:13px}
+  .setGroup {padding-inline:9px}
+  .setRow {gap:9px}
+  .setChooser .setTab {padding-left:6px}
+  .setChooser .profile i {width:30px;height:30px;font-size:17px}
+  .setChooser .profile span {font-size:13px}
+  .setChooser .profile small {font-size:11px}
+  .setRow .swatches {gap:5px}
+  .setRow .swatches button {width:16px;height:16px}
+}
+.themeChoice,
+.swatches,
+.wallGrid {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: white;
+}
+.themeChoice,
+.wallGrid {
+  padding: 20px 3% 15px;
+  justify-content: space-around;
+  gap: 5%;
+  color: var(--fg);
+}
+.themeChoice button {
+  width: 29%;
+  font-size: 12px;
+}
+.themeChoice button > div,
+.wallGrid button > div {
+  aspect-ratio: 1.55;
+  border-radius: 7px;
+  background: var(--wave) center/cover;
+  box-shadow: inset 0 0 1px 1px #0002;
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+.themeChoice i {
+  display: block;
+  position: absolute;
+  top: 17%;
+  left: 10%;
+  width: 62%;
+  height: 67%;
+  border-radius: 5px;
+  background: #ffffffce;
+  box-shadow: 0 2px 6px #0003;
+}
+.themeChoice i + i {
+  top: 39%;
+  left: 31%;
+  background: linear-gradient(#eee 18%, white 18%);
+  box-shadow:
+    inset 18px 0 #ccc6,
+    0 2px 7px #0004;
+}
+.themeChoice i + i:before {
+  content: '';
+  position: absolute;
+  width: 18%;
+  height: 6%;
+  top: 6%;
+  left: 6%;
+  border-radius: 5px;
+  background: var(--accent);
+}
+.themeChoice [data-theme='dark'] i {
+  background: #333c;
+}
+.themeChoice [data-theme='dark'] i + i {
+  background: linear-gradient(#454545 18%, #25252a 18%);
+  box-shadow:
+    inset 18px 0 #7776,
+    0 2px 7px #0004;
+}
+.themeChoice [data-theme='auto'] i {
+  background: linear-gradient(90deg, white 50%, #222 50%);
+}
+.themeChoice [data-theme='auto'] i + i {
+  background: linear-gradient(90deg, #f9f9f9 31%, #333 31%);
+}
+.themeChoice button.active > div,
+.wallGrid .active > div {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.swatches button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #0001;
+}
+.wallView {
+  width: 63%;
+  margin: auto;
+  background-position: center;
+  background-size: cover;
+  border-radius: 9px;
+  aspect-ratio: 16/9;
+  display: grid;
+  place-items: end center;
+  box-shadow: 0 3px 7px #0002;
+}
+.wallView div {
+  margin-bottom: 13px;
+  background: #0004;
+  color: white;
+  border-radius: 15px;
+  padding: 5px 12px;
+  backdrop-filter: blur(16px);
+}
+.wallGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px 20px;
+  margin: 0 0 18px;
+  padding: 0;
+}
+.wallGrid button > div {
+  display: grid;
+  place-items: center;
+  background: #80808020 center/cover;
+}
+.setPage h3 {
+  margin: 17px 0 10px;
+  font-size: 14px;
+}
+.setPage p {
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--muted);
+  margin: 10px 0 18px;
+}
+.aboutLogo {
+  text-align: center;
+  margin: 15px auto 20px;
+}
+.aboutLogo svg {
+  width: 104px;
+  height: 104px;
+  margin: auto;
+}
+.aboutLogo h2,
+.aboutLogo p {
+  margin: 5px auto;
+}
+.safariApp {
+  background: var(--surface);
+  display: grid;
+  grid-template-rows: 53px 32px 1fr;
+}
+.safariApp header {
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 97%, var(--fg));
+}
+.safariApp .traffic {
+  margin: 0 13px 0 4px;
+}
+.safariApp .address {
+  width: 55%;
+  min-width: 90px;
+  display: flex;
+  align-items: center;
+  background: #8881;
+  position: relative;
+  padding-left: 11px;
+  border: 1px solid #80808022;
+  border-radius: 8px;
+  margin: auto;
+  color: var(--muted);
+}
+.safariApp .address input {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  padding: 5px 8px;
+  color: var(--fg);
+}
+.address.busy:after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  height: 2px;
+  width: 65%;
+  background: var(--accent);
+  animation: load 1s infinite alternate;
+}
+@keyframes load {
+  from {
+    width: 2%;
+  }
+}
+.safariApp .marked svg {
+  fill: var(--accent);
+  color: var(--accent);
+}
+.safariApp .tabs {
+  display: flex;
+  align-items: stretch;
+  background: color-mix(in srgb, var(--surface) 90%, var(--fg));
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+}
+.safariApp .tabs::-webkit-scrollbar {
+  display: none;
+}
+.tabs button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  gap: 6px;
+  padding: 0 25px;
+  min-width: 106px;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--muted);
+}
+.tabs button:not(:last-child) {
+  border-right: 1px solid var(--line);
+}
+.tabs .chosen {
+  background: var(--surface);
+  color: var(--fg);
+}
+.tabs button span,
+.favorites span {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tabs i {
+  position: absolute;
+  left: 5px;
+  border-radius: 4px;
+  padding: 2px;
+  opacity: 0;
+}
+.tabs button:hover i,
+.tabs .chosen i {
+  opacity: 1;
+}
+.tabs i:hover {
+  background: #8883;
+}
+.website {
+  position: relative;
+  overflow: auto;
+  margin: 0 1px 3px;
+}
+.webWait {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--muted);
+}
+.webWait svg {
+  width: 75px;
+  height: 75px;
+}
+.website.start {
+  background: linear-gradient(145deg, #196add17, transparent 58%, #ad5bea17);
+}
+.website article {
+  max-width: 750px;
+  padding: clamp(16px, 5vh, 58px) 35px;
+  margin: auto;
+}
+.website h2 {
+  font-size: 21px;
+  margin: 10px 0 22px;
+}
+.favorites {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(65px, 1fr));
+  gap: 20px 14px;
+  margin-bottom: 42px;
+}
+.favorites button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  font-size: 12px;
+}
+.favorites i {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  aspect-ratio: 1;
+  border-radius: 15px;
+  font-size: 28px;
+  color: white;
+  font-style: normal;
+  font-weight: bold;
+  box-shadow:
+    0 3px 7px #0002,
+    inset 0 1px 1px #fff4;
+}
+.favorites button:hover i {
+  transform: translateY(-2px);
+}
+.webLinks {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.webLinks button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 11px;
+  padding: 15px;
+  border-radius: 13px;
+  background: var(--surface);
+  box-shadow: 0 3px 14px #0001;
+}
+.webLinks svg {
+  width: 35px;
+  height: 35px;
+}
+.webLinks button:hover {
+  color: var(--accent);
+}
