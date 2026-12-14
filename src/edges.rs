@@ -388,6 +388,7 @@ pub struct Edges {
     dock_rect: Option<Bounds>,
     hover_area: Option<Bounds>,
     resize_gaps: Vec<Bounds>,
+    menu_gaps: Vec<Bounds>,
     scale: f64,
     screen: RECT,
     taskbar_px: i32,
@@ -476,6 +477,7 @@ impl Edges {
             dock_rect: None,
             hover_area: None,
             resize_gaps: Vec::new(),
+            menu_gaps: Vec::new(),
             scale: 1.,
             screen: RECT::default(),
             taskbar_px: 0,
@@ -495,6 +497,14 @@ impl Edges {
     }
     pub fn immersive(&self) -> bool {
         self.is_active() && self.immersive
+    }
+    // The shared companion HWND is topmost for the Dock. Its menu strip,
+    // however, belongs behind ordinary applications except on edge reveal.
+    pub fn occlude_menu(&mut self, gaps: Vec<Bounds>) {
+        if self.menu_gaps != gaps {
+            self.menu_gaps = gaps;
+            self.dirty = true;
+        }
     }
     pub fn transition(&self, data: &Value) -> Option<crate::nativefx::Request> {
         let s = self.screen;
@@ -680,6 +690,11 @@ impl Edges {
                     DeleteObject(part);
                 }
             };
+            if !self.immersive {
+                for gap in &self.menu_gaps {
+                    combine(*gap, RGN_DIFF);
+                }
+            }
             if let Some(dock) = self.dock_rect.filter(|_| self.draw_dock) {
                 combine(dock, RGN_OR);
             }
@@ -806,15 +821,10 @@ impl Edges {
             if self.immersive || changed {
                 self.dirty |= self.notice_box.take().is_some();
             }
-            // A real fullscreen app covers the taskbar. Wake the Dock at the
-            // physical bottom of that screen, not at the old work-area edge.
-            // A covered taskbar still appears in rcWork. Do not count it as
-            // an extra gap below the floating Dock on the nearlyMac desktop.
-            let offset = if self.immersive || !front.external {
-                0
-            } else {
-                reserved
-            };
+            // Keep one baseline across foreground changes, even when the
+            // desktop covers Explorer's reserved taskbar. Fullscreen still
+            // reveals the Dock at the physical screen edge.
+            let offset = if self.immersive { 0 } else { reserved };
             let moved = self.taskbar_px != offset;
             if changed || moved {
                 self.taskbar_px = offset;
@@ -859,7 +869,7 @@ impl Edges {
                 .resize
                 .map(|(outer, frame)| resize_gaps(outer, frame, top, self.dock_rect, scale))
                 .unwrap_or_default();
-            if self.dirty || moved || layers_changed || gaps != self.resize_gaps {
+            if self.dirty || moved || full_changed || layers_changed || gaps != self.resize_gaps {
                 self.resize_gaps = gaps;
                 if !self.crop() {
                     // Fail closed rather than let an unclipped overlay capture

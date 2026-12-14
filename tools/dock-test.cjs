@@ -37,4 +37,31 @@ for(const width of [640,720,854,1024,1220,1366,1440,1536,1920,2560,3840,6016]){
     }
   }
 }
-console.log(checked+' Dock layouts passed');
+let changes=0;
+for(const dpi of [1,1.25,1.5,1.75,2,2.5,3]){
+  const width=Math.round(1920/dpi);
+  for(const pinned of [4,14,36]){
+    for(const preferred of [36,58,86]){
+      for(const growth of [0,.46,.85]){
+        const idle=dockMetrics(width,pinned,preferred,growth,pinned);
+        for(const extra of [1,3,12,80,2,0]){
+          const total=pinned+extra;
+          const {base,size,slots,scroll}=dockMetrics(width,total,preferred,growth,pinned);
+          assert.equal(base,idle.size,'running apps changed the Dock height');
+          assert(size>=32&&size<=base);
+          if(scroll)assert.equal(size,32,'paging before icons reach the minimum');
+          assert.equal(scroll,slots<total);
+          assert(slots<=total&&slots>=Math.min(5,total));
+          // Real row includes the download divider, optional running divider
+          // and a pair of 21px arrows. Keep space for the magnification lens.
+          const dividers=extra?2:1, arrows=scroll?2:0;
+          const gaps=slots+dividers+arrows-1;
+          const row=22+size*slots+7*dividers+21*arrows+gaps*size*.118;
+          assert(row+size*growth*2.3<=width,'overflow after adding a running app');
+          changes++;
+        }
+      }
+    }
+  }
+}
+console.log(checked+' Dock layouts and '+changes+' running app changes passed');

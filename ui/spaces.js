@@ -86,7 +86,7 @@
       if(entry.desktop===target)entry.root.hidden=entry.minimized;
     }
     current=target;
-    activate(lastVisible());renderDock();fit();
+    activate(lastVisible(),null,{raise:false});renderDock();fit();
     persist();syncExternal();
   }
   function revealSpace(id){
@@ -112,7 +112,7 @@
     }
     for(const [id,d] of placed)if(d===source)placed.set(id,target);
     desktops.splice(i,1);
-    persist();activate(lastVisible());renderDock();fit();syncExternal();
+    persist();activate(lastVisible(),null,{raise:false});renderDock();fit();syncExternal();
   }
   function relocate(id,target){
     if(owner(id)===target)return;
@@ -125,7 +125,7 @@
       if(entry.desktop===current)entry.minimized=entry.root.hidden;
       entry.desktop=target;
       entry.root.hidden=target!==current||entry.minimized;
-      if(topPane===entry.root&&entry.root.hidden)activate(lastVisible());
+      if(topPane===entry.root&&entry.root.hidden)activate(lastVisible(),null,{raise:false});
       renderDock();fit();
     }
   }

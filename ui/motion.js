@@ -241,6 +241,7 @@ const WindowMotion = (() => {
         again=true;
       }
       for(const a of complete)end(a);
+      if(typeof WindowLayers!=='undefined')WindowLayers.sync();
       if(again&&active.size&&!raf)raf=requestAnimationFrame(draw);
     }catch{for(const a of [...active])end(a,true);}
   }
@@ -275,5 +276,45 @@ const WindowMotion = (() => {
     }catch{fallback(a);}
     return a;
   }
-  return {start,copy,init};
+  // Trace only the visible texture rows of the shader above. A rectangular
+  // clip around the whole canvas would cover unrelated Windows windows.
+  function outline(root){
+    for(const a of active){
+      if(a.root!==root||!a.started)continue;
+      const {p,rect:r,path:[tx,ty,throat,start]}=a;
+      if(p>=.997)return [];
+      const smooth=(low,high,t)=>{
+        t=Math.max(0,Math.min(1,(t-low)/(high-low)));
+        return t*t*(3-2*t);
+      };
+      const depth=ty-r.top, join=smooth(0,.285,p), lead=p*p*(2-p);
+      const travel=t=>t+.09*smooth(.12,.45,p)*smooth(start+.14,1,t);
+      const last=1+Math.max(0,r.height-depth)*(1-join)/depth;
+      const endRow=travel(lead)+r.height/depth;
+      let lo=lead,hi=last;
+      if(travel(hi)>endRow){
+        for(let i=0;i<14;i++){
+          const mid=(lo+hi)/2;
+          if(travel(mid)<endRow)lo=mid;else hi=mid;
+        }
+      }
+      const left=[],right=[];
+      const row=s=>{
+        const z=Math.min(1,Math.max(0,(s-start)/(.868-start)));
+        const bend=join*z*z*z*(z*(z*6-15)+10), y=r.top+s*depth;
+        left.push([r.left*(1-bend)+(tx-throat/2)*bend,y]);
+        right.push([(r.left+r.width)*(1-bend)+(tx+throat/2)*bend,y]);
+      };
+      row(lead);
+      // Both ends are straight. Sample only the curved part of the path.
+      for(let i=0;i<=32;i++){
+        const s=start+(.868-start)*i/32;
+        if(s>lead&&s<hi)row(s);
+      }
+      row(hi);
+      return left.concat(right.reverse());
+    }
+    return null;
+  }
+  return {start,copy,init,outline};
 })();

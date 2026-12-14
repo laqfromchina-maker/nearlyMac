@@ -5,6 +5,8 @@ const Stage=(()=>{
   let shelf, timer, folded=false, disabled=false, report=()=>{}, signature='',foldOnLeave=false;
   let items=[];
   function layout(){
+    // The companion WebView has its own clipping path and no WindowLayers.
+    if(typeof WindowLayers!=='undefined')WindowLayers.sync();
     if(!shelf||disabled||!items.length){
       report({stageRects:[]});return;
     }
@@ -152,13 +154,20 @@ const Stage=(()=>{
           {transform:'none',opacity:1}],{duration:285,easing:'cubic-bezier(.17,.78,.22,1)'});
         const cancel=()=>animation.cancel();
         root.addEventListener('pointerdown',cancel,{once:true,capture:true});
-        const done=()=>root.removeEventListener('pointerdown',cancel,true);
+        const done=()=>{
+          root.removeEventListener('pointerdown',cancel,true);
+          // A native child cannot follow a CSS transform. Position it only
+          // after the stage transition has reached its final bounds.
+          if(id==='safari')syncWeb();
+        };
         animation.onfinish=done;animation.oncancel=done;
       }
     }
     for(const id of groups.keys())if(!panes.has(id))groups.delete(id);
     for(const id of previews.keys())if(!panes.has(id))previews.delete(id);
     if(!wasEnabled){groups.clear();previews.clear();recent.clear();lastActive='';}
+    // Joining or leaving a group can change visibility without a focus change.
+    WindowLayers.sync();
     changed();
   }
   function update(){

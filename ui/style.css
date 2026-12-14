@@ -26,6 +26,7 @@ body {
   overflow: hidden;
 }
 body {
+  --dock-icon-size:var(--dock-size);
   --dock-height:calc(var(--dock-size) + 22px);
   --dock-gap:calc(var(--dock-height) / 3);
   font:
@@ -361,8 +362,8 @@ body.hiding #dockZone:not(:hover):not(:focus-within) {
 #dock {
   display: flex;
   align-items: center;
-  height: calc(var(--dock-size) + 22px);
-  gap: calc(var(--dock-size) * 0.118);
+  height: var(--dock-height);
+  gap: calc(var(--dock-icon-size) * 0.118);
   padding: 6px 10px 10px;
   border-radius: calc(var(--dock-size) * 0.37);
   background: linear-gradient(120deg, #ffffff54, #ffffff36);
@@ -381,7 +382,7 @@ body.hiding #dockZone:not(:hover):not(:focus-within) {
   background: var(--surface);
 }
 #dock hr {
-  height: 78%;
+  height: min(78%, calc((var(--dock-icon-size) + 4px) * 0.78));
   margin: 4px 3px 0;
   border: none;
   width: 1px;
@@ -390,8 +391,8 @@ body.hiding #dockZone:not(:hover):not(:focus-within) {
 }
 .dockItem {
   position: relative;
-  width: var(--dock-size);
-  height: var(--dock-size);
+  width: var(--dock-icon-size);
+  height: var(--dock-icon-size);
   transition: transform 0.16s ease-out;
   transform-origin: center bottom;
 }

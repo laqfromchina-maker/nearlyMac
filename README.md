@@ -22,7 +22,7 @@ nearlyMac 是独立开发的桌面美化项目，与 Apple、Microsoft 或 OpenA
 
 ## 从源码开始
 
-当前公开源码版本为 **0.3.3**，目标平台为 Windows 10 1809 及以上版本和 Windows 11 的 x64 电脑。请在 Windows 上使用 [Rust stable MSVC](https://rustup.rs/)、Visual Studio C++ 构建工具、Windows SDK 和 CMake。运行桌面需要 [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)。安装 Node.js 后，构建脚本还会执行前端测试。
+当前公开源码版本为 **0.3.4**，目标平台为 Windows 10 1809 及以上版本和 Windows 11 的 x64 电脑。请在 Windows 上使用 [Rust stable MSVC](https://rustup.rs/)、Visual Studio C++ 构建工具、Windows SDK 和 CMake。运行桌面需要 [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)。安装 Node.js 后，构建脚本还会执行前端测试。
 
 ```powershell
 git clone https://github.com/laqfromchina-maker/nearlyMac.git
@@ -36,6 +36,8 @@ Set-Location nearlyMac
 | `.\nearlyMac.exe --windowed` | 在普通窗口里预览，不接管登录启动、系统指针和全局快捷键 |
 | `.\nearlyMac.exe --preview` | 全屏体验布局与悬浮边栏，不注册登录项或全局快捷键 |
 | `.\nearlyMac.exe` | 启动正式桌面，首次正常启动默认启用当前用户的登录自启 |
+
+在全屏预览和正式桌面中，内置窗口与普通 Windows 窗口可以交错摆放。依次打开访达、Windows 记事本、系统设置，点击露出的窗口即可将它单独移到前面。窗口预览只用于体验程序内部的界面。
 
 **退出**时打开启动台，点击右上角的“退出美化层”。在“系统设置 → 通用 → 登录项”可以关闭自启。即使在预览模式，文件操作、显示器设置和软件安装也会影响真实的 Windows 环境。
 

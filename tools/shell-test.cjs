@@ -14,7 +14,7 @@ function element(selector){
   if(nodes.has(selector))return nodes.get(selector);
   const classes=new Set();
   const el={
-    writes:0,textContent:'',style:{setProperty(){}},
+    writes:0,textContent:'',style:{setProperty(k,v){this[k]=v;}},
     set innerHTML(val){this.content=val;this.writes++;},
     get innerHTML(){return this.content;},
     classList:{
@@ -61,6 +61,14 @@ env.receive({notice:{token:1}});
 assert.equal(messages.at(-1).noticeRect,null);
 env.receive({edgeReveal:{immersive:false,dock:true},taskbar:40});
 assert.equal(messages.at(-1).dockRect.y,1080-96-40);
+const resting=messages.at(-1).dockRect;
+for(const covered of [true,false]){
+  env.receive({...state,covered,iconSize:covered?42:58});
+  assert.equal(element('body').style['--dock-size'],'58px');
+  assert.equal(element('body').style['--dock-icon-size'],covered?'42px':'58px');
+  assert.equal(element('#dockZone').style.bottom,'40px');
+  assert.deepEqual(messages.at(-1).dockRect,resting);
+}
 env.receive({notice:{token:2}});
 assert.deepEqual(messages.at(-1).noticeRect,{x:1552,y:42,w:352,h:81});
 env.receive({notice:null});

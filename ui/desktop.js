@@ -186,8 +186,8 @@ function scrollDock(delta){
 }
 function installDockEvents(){
   dock.addEventListener('wheel',e=>{if(dockMax){e.preventDefault();scrollDock(e.deltaY||e.deltaX);}},{passive:false});
-  dock.onpointermove=e=>{if(!dragging)magnifyDock(dock,e.clientX,prefs,baseSize);};
-  dock.onpointerleave=()=>magnifyDock(dock,-1e5,prefs,baseSize);
+  dock.onpointermove=e=>{if(!dragging)magnifyDock(dock,e.clientX,prefs,dockIconSize);};
+  dock.onpointerleave=()=>magnifyDock(dock,-1e5,prefs,dockIconSize);
   dock.onclick=e=>{
     const arrow=e.target.closest('[data-scroll]');
     if(arrow)return scrollDock(+arrow.dataset.scroll);
@@ -242,7 +242,7 @@ function beginDockDrag(e){
       if(Math.hypot(ev.clientX-e.clientX,ev.clientY-e.clientY)<7)return;
       dragging={id};document.body.classList.add('dock-dragging');
       source.classList.add('moving');if(source.isConnected)source.setPointerCapture?.(e.pointerId);
-      magnifyDock(dock,-1e5,prefs,baseSize);
+      magnifyDock(dock,-1e5,prefs,dockIconSize);
       ghost=document.createElement('div');ghost.id='dockGhost';
       ghost.innerHTML=`<div>${art(id)}</div><span></span>`;document.body.append(ghost);
     }
@@ -264,7 +264,7 @@ function beginDockDrag(e){
     if(feedback!==lastSlot&&hostConfig.edges){lastSlot=feedback;rpc('switchBox',{dropSlot:lastSlot});}
     dock.style.setProperty('--slot',slot-5+'px');
     for(const b of $$('.dockItem',dock)){
-      b.style.transform=over?`translateX(${(b.offsetLeft>=slot?1:-1)*Math.min(11,baseSize*.15)}px)`:'';
+      b.style.transform=over?`translateX(${(b.offsetLeft>=slot?1:-1)*Math.min(11,dockIconSize*.15)}px)`:'';
     }
     ghost.style.transform=`translate3d(${x}px,${y}px,0)`;
     $('span',ghost).textContent=over?(wasPinned?'移动位置':'固定到程序坞'):toDesktop?'在桌面创建快捷方式':out&&fromDock&&wasPinned?'从程序坞移除':names[id];
@@ -350,14 +350,14 @@ window.sendBars=function(force=false){
   if(!hostConfig.edges)return;
   const foreground=groups.get(activeExternal)?.[0];
   const insideFull=!!topPane?.classList.contains('immersive')&&!topPane.hidden&&overlay.hidden;
-  const state={insideFull,taskbar:!!prefs.hideTaskbar,size:baseSize,enabled:prefs.shellBars,hide:prefs.autoHide};
+  const state={insideFull,taskbar:!!prefs.hideTaskbar,size:baseSize,iconSize:dockIconSize,enabled:prefs.shellBars,hide:prefs.autoHide};
   const title=!externalTitle||insideFull?(titles[topPane?.dataset.app||'finder']||'访达'):foreground?.appName||names[previousGroup]||'nearlyMac';
   state.menuKey=menuKey;
   state.openStatus=activeStatus();
   state.unread=notificationUnread();
   state.covered=externalTitle||!overlay.hidden||!!(topPane&&!topPane.hidden&&topPane.offsetTop+topPane.offsetHeight>area().clear);
   const wifi=$('#bar [data-s="network"]')?.innerHTML;
-  const stamp=JSON.stringify([title,state,prefs,dockSignature,resident,assets.size,statusInfo.battery,statusInfo.charging,statusInfo.online,volume.mute,volume.level===0,wifi,
+  const stamp=JSON.stringify([title,state,prefs,dockSignature,dockOffset,dockMax,resident,assets.size,statusInfo.battery,statusInfo.charging,statusInfo.online,volume.mute,volume.level===0,wifi,
     [...panes.keys()],macCatalog.size,startOfDay(new Date()),document.body.className]);
   if(!force&&stamp===edgeSignature)return;
   edgeSignature=stamp;
@@ -403,7 +403,12 @@ function endSwitch(){
   clearTimeout(switchTimer);switching=null;
   $('#appSwitch')?.remove();rpc('switchBox',{switchHtml:''});
 }
-window.shortcut=function(kind){
+function switchOrder(order,here,tasks,inside){
+  const byId=new Map(tasks.map(w=>[w.id,w.group]));
+  const visible=order.map(key=>byId.get(key)||(inside.includes(key)?key:null)).filter(Boolean);
+  return [...new Set([here,...visible,...tasks.map(w=>w.group),...inside,'desk'])];
+}
+window.shortcut=function(kind,order=[]){
   if(kind==='desktop'){endSwitch();dismiss();closeOverlay();closeAll();return;}
   if(kind==='cancel'){endSwitch();return;}
   if(kind==='commit'){
@@ -414,10 +419,9 @@ window.shortcut=function(kind){
     return;
   }
   if(!switching){
-    const tasks=[...new Set(running.map(w=>w.group))];
     const inside=[...panes.values()].sort((a,b)=>+b.style.zIndex- +a.style.zIndex).map(w=>w.dataset.app);
-    const here=document.hasFocus()?(topPane?.dataset.app||'desk'):(activeExternal||tasks[0]||'desk');
-    const items=[...new Set([here,...tasks,...inside,'desk'])];
+    const here=document.hasFocus()?(topPane?.dataset.app||'desk'):(activeExternal||running[0]?.group||'desk');
+    const items=switchOrder(order,here,running,inside);
     switching={items,sel:0};
   }
   const a=switching,n=a.items.length;

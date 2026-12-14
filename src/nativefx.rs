@@ -7,7 +7,7 @@ use crate::{
 };
 use serde_json::Value;
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::HashMap,
     ptr::null_mut,
     sync::{
@@ -26,6 +26,7 @@ use windows_sys::{
 };
 
 thread_local! {static NOTIFIER:RefCell<Option<EventProxy>>=const{RefCell::new(None)};}
+thread_local! {static GEOMETRY_PENDING:Cell<bool>=const{Cell::new(false)};}
 static LAST_FRAMES: LazyLock<Mutex<HashMap<WindowKey, Rect>>> = LazyLock::new(Default::default);
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
@@ -33,7 +34,7 @@ static GENERATION: AtomicU64 = AtomicU64::new(0);
 /// application inside a callback; just request a fresh normal task-list diff.
 unsafe extern "system" fn change(
     _: HWINEVENTHOOK,
-    _: u32,
+    event: u32,
     hwnd: HWND,
     object: i32,
     child: i32,
@@ -46,18 +47,36 @@ unsafe extern "system" fn change(
     let _ = NOTIFIER.try_with(|cell| {
         if let Ok(proxy) = cell.try_borrow() {
             if let Some(p) = proxy.as_ref() {
-                let _ = p.send_event(Message::WindowsChanged);
+                if event >= EVENT_OBJECT_CREATE {
+                    if event != EVENT_OBJECT_DESTROY && GetAncestor(hwnd, GA_ROOT) != hwnd {
+                        return;
+                    }
+                    // Window moves are frequent. Never trigger icon enumeration
+                    // or a WebView round trip just to refresh the host region.
+                    GEOMETRY_PENDING.with(|pending| {
+                        if !pending.replace(true) {
+                            let _ = p.send_event(Message::LayoutChanged);
+                        }
+                    });
+                } else {
+                    let _ = p.send_event(Message::WindowsChanged);
+                }
             }
         }
     });
 }
 pub(crate) struct Watch(Vec<HWINEVENTHOOK>);
 impl Watch {
+    pub fn acknowledge_layout() {
+        GEOMETRY_PENDING.with(|pending| pending.set(false));
+    }
     pub fn new(proxy: EventProxy) -> Self {
         NOTIFIER.with(|cell| *cell.borrow_mut() = Some(proxy));
         let hooks = [
             (EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND),
             (EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND),
+            (EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE),
+            (EVENT_OBJECT_DESTROY, EVENT_OBJECT_REORDER),
         ]
         .into_iter()
         .filter_map(|(lo, hi)| unsafe {

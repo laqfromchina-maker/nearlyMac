@@ -2,7 +2,7 @@
 const post=value=>window.ipc.postMessage(JSON.stringify(value));
 const dock=$('#dock'),zone=$('#dockZone');
 const fixedPins=new Set(['finder','launchpad','trash','download']);
-let size=58,lastWall,taskbar=0,expanded=false,collapseDock;
+let size=58,dockBase=58,lastWall,taskbar=0,expanded=false,collapseDock;
 let edgeReveal={immersive:false,dock:false},dropSlot=null,gesture=null,queuedPaint=null;
 let suppressClick=false,lastDock,lastStatus,lastBackground,lastDim;
 const nav=$('#bar nav');
@@ -40,7 +40,7 @@ function revealDock(){
   const growth=prefs.grow&&!prefs.reduce?prefs.growAmount/100:0;
   // Match the native surface's maximum hit region. It includes the enlarged
   // icon, shadow, label and drag ghost, never the reserved Windows taskbar.
-  const h=gesture?.ghost?350:Math.min(350,Math.ceil(Math.max(height,size*(1+growth)+108)));
+  const h=gesture?.ghost?350:Math.min(350,Math.ceil(Math.max(height,(dockBase+size)/2+size*growth+108)));
   const x=gesture?.ghost?0:Math.max(0,left-220);
   const end=gesture?.ghost?innerWidth:Math.min(innerWidth,right+220);
   post({expanded:true,x,y:baseline()-h,w:end-x,h:Math.max(1,h-passthroughGap())});
@@ -69,12 +69,15 @@ function slotFeedback(slot){
   }
 }
 function paint(state){
-  const layoutChanged=size!==state.size||prefs.grow!==state.display.grow||prefs.growAmount!==state.display.growAmount||
+  const iconSize=state.iconSize??state.size;
+  const layoutChanged=dockBase!==state.size||size!==iconSize||prefs.grow!==state.display.grow||prefs.growAmount!==state.display.growAmount||
     prefs.reduce!==state.display.reduce||document.body.classList.contains('hiding')!==!!state.hide;
   Object.assign(prefs,state.display);
   document.body.classList.toggle('opaque',!!prefs.opaque);
-  size=state.size;
-  document.body.style.setProperty('--dock-size',size+'px');
+  dockBase=state.size;
+  size=iconSize;
+  document.body.style.setProperty('--dock-size',dockBase+'px');
+  document.body.style.setProperty('--dock-icon-size',size+'px');
   document.body.style.setProperty('--dock-alpha',prefs.dockOpacity+'%');
   for(const [cls,yes] of Object.entries({dark:state.dark,hiding:state.hide,reduce:prefs.reduce,'no-dots':!prefs.indicators}))document.body.classList.toggle(cls,!!yes);
   applyGlass();

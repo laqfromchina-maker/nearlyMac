@@ -184,7 +184,7 @@ function mountSettings(root, initial = 'appearance') {
         switcher('显示已打开应用的指示灯','indicators'),
         switcher('显示正在运行的 Windows 窗口','showRunning'),
         switcher('Windows 窗口使用程序坞动画','windowsMotion','在主屏幕上打开、最小化或还原窗口时显示过渡。减弱动态效果优先。'),
-        switcher('在其他窗口前显示菜单栏和程序坞','shellBars','最大化或全屏时自动隐藏。将指针移到屏幕顶部或底部即可显示。'),
+        switcher('在其他窗口前显示程序坞','shellBars','菜单栏留在桌面层。最大化或全屏时两栏自动隐藏，可从屏幕上下边缘唤出。'),
         switcher('临时自动隐藏 Windows 任务栏','hideTaskbar',hostConfig.preview?'预览模式保持 Windows 原设置':'最小化或退出时恢复。此选项会影响所有屏幕。',!!hostConfig.preview),
       ) + heading('桌面') + group(
         switcher('显示桌面图标','icons'),
@@ -247,7 +247,7 @@ function mountSettings(root, initial = 'appearance') {
       heading('硬件与网络')+group(link('os','printers','打印机'),link('pref','touchpad','触控板'),link('pref','proxy','系统代理'),link('pref','vpn','VPN'),link('os','taskbar','系统任务栏'))+
       heading('其他')+controls(['clipboard','剪贴板历史'],['focus','Windows 免打扰'],['lock','锁屏界面'],['multitask','系统多任务处理']),
     about: () =>
-      `<div class="aboutLogo">${appIcon('computer')}<h2>nearlyMac 桌面</h2><p>版本 0.3.3</p></div>` +
+      `<div class="aboutLogo">${appIcon('computer')}<h2>nearlyMac 桌面</h2><p>版本 0.3.4</p></div>` +
       group(
         `<div class="setRow">操作系统<span>${esc(statusInfo.os || 'Windows')} · ${Number(statusInfo.build)}</span></div>
         <div class="setRow">显示分辨率<span>${Math.round(screen.width * devicePixelRatio)} × ${Math.round(screen.height * devicePixelRatio)}</span></div>`,

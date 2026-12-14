@@ -23,6 +23,7 @@ let topPane = null,
   z = 1,
   menuKey = '',
   baseSize = 58,
+  dockIconSize = 58,
   popupOwner = null,
   popupKey = '',
   popupEpoch = 0,
@@ -186,20 +187,25 @@ const embeddedEdges=(()=>{
 function syncWeb() {
   embeddedEdges.sync();
   if(!currentDrag)Stage.sync();
+  WindowLayers.sync();
   scheduleBars();
   const root = panes.get('safari');
   root?.placeWeb?.(
     root === (topPane || lastVisible()) && popup.hidden && overlay.hidden && !currentDrag &&
-      !root.hidden && !root.mounting && !flights.size,
+      !root.hidden && !root.mounting && !flights.size && !$('dialog[open]') &&
+      getComputedStyle(root).visibility==='visible'&&!root.getAnimations().some(a=>a.playState==='running'),
   );
 }
-function activate(root,anchor=null) {
+function activate(root,anchor=null,{raise=true}={}) {
+  // A native app may now be above the same local front pane. A click still
+  // raises it, while a fallback after hiding a pane keeps the previous order.
+  if(root&&raise)WindowLayers.raise(root);
   const restoring=!!root?.hidden;
   if (topPane !== root || restoring) {
     topPane?.classList.remove('front');
     topPane = root;
     if (root) {
-      root.style.zIndex = ++z;
+      if(raise)root.style.zIndex = ++z;
       root.hidden = false;
       root.classList.add('front');
       if(restoring){
@@ -237,6 +243,7 @@ function winAction(root, action,anchor=null) {
   }
   if(action==='close'&&root.beforeClose?.()===false)return;
   if(root.hidden&&action!=='close')return;
+  WindowLayers.retire(root);
   const moving=flyWindow(root,action==='close'?'close':'min',anchor);
   root.hidden = true;
   if (action === 'close') {
@@ -245,7 +252,7 @@ function winAction(root, action,anchor=null) {
     panes.delete(root.dataset.app);
     if(!moving)root.remove();
   }
-  activate(lastVisible());
+  activate(lastVisible(),null,{raise:false});
   renderDock();
   syncWeb();
 }
@@ -306,6 +313,7 @@ function beginWindowDrag(root,e,resize) {
       dx=px;dy=py;
       root.style.transform='translate3d('+dx+'px,'+dy+'px,0)';
     }
+    WindowLayers.sync();
   }
   function drag(ev){
     if(ev.pointerId!==pointerId)return;
@@ -467,10 +475,14 @@ function finderCommand(cmd, value) {
 }
 function sizeDock() {
   const tiles=$$('.dockItem',dock);
-  const {size,slots,scroll}=dockMetrics(innerWidth,tiles.length,prefs.scale,
-    prefs.grow&&!prefs.reduce?prefs.growAmount/100:0);
-  baseSize=size;
-  document.body.style.setProperty('--dock-size',size+'px');
+  // Downloads and Trash are always appended after the running apps.
+  const pinCount=pinned().length+2;
+  const {base,size,slots,scroll}=dockMetrics(innerWidth,tiles.length,prefs.scale,
+    prefs.grow&&!prefs.reduce?prefs.growAmount/100:0,pinCount);
+  baseSize=base;
+  dockIconSize=size;
+  document.body.style.setProperty('--dock-size',base+'px');
+  document.body.style.setProperty('--dock-icon-size',size+'px');
   const fluid=tiles.slice(2,-2), free=slots-4;
   dockMax=Math.max(0,fluid.length-free);
   const focus=fluid.findIndex(b=>b.dataset.id===dockReveal);
@@ -821,6 +833,7 @@ const closeAll = () => {
     w.hidden=true;
   }
   activate(null);
+  WindowLayers.peek();
   syncWeb();
 };
 const appleMenu = () => [
@@ -1362,6 +1375,7 @@ rpc('config').then((cfg) => {
   hostConfig = cfg;
   if (cfg.startupError) toast(cfg.startupError);
   startDesktop();
+  WindowLayers.start();
 });
 setInterval(tick, 1000);
 setInterval(refresh, 20000);

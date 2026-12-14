@@ -214,8 +214,23 @@ impl Browser {
             })
             .build_as_child(window)
             .map_err(|e| e.to_string())?;
+        // Input inside a child WebView never reaches the shell's pointerdown
+        // handler. The callback belongs to this controller and dies with it.
+        use wry::WebViewExtWindows;
+        let events = self.proxy.clone();
+        let handler = webview2_com::FocusChangedEventHandler::create(Box::new(move |_, _| {
+            let _ = events.send_event(Message::BrowserFocused(id));
+            Ok(())
+        }));
+        unsafe {
+            let _ = view.controller().add_GotFocus(&handler, &mut 0);
+        }
         self.tabs.insert(id, view);
         Ok(())
+    }
+
+    pub fn is_active(&self, id: u64) -> bool {
+        self.active == Some(id)
     }
 
     // Only the foreground tab has a visible child HWND. Hide native content

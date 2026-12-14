@@ -16,6 +16,7 @@ mod display;
 mod documents;
 mod edges;
 mod finder;
+mod layers;
 mod macapps;
 mod mail;
 mod maps;
@@ -24,6 +25,7 @@ mod network;
 mod platform;
 mod services;
 mod shortcuts;
+mod stack_windows;
 mod stage;
 mod startup;
 mod store;
@@ -68,6 +70,8 @@ enum Message {
     },
     Edge(Value),
     WindowsChanged,
+    LayoutChanged,
+    BrowserFocused(u64),
     Shortcut(&'static str),
     Request(u64, String, Value),
     Done(u64, Reply),
@@ -109,6 +113,7 @@ fn asset(path: &str) -> Response<Cow<'static, [u8]>> {
         "/maps.js" => ("text/javascript", include_bytes!("../ui/maps.js")),
         "/maps.css" => ("text/css", include_bytes!("../ui/maps.css")),
         "/motion.js" => ("text/javascript", include_bytes!("../ui/motion.js")),
+        "/layers.js" => ("text/javascript", include_bytes!("../ui/layers.js")),
         "/catalog.js" => ("text/javascript", include_bytes!("../ui/catalog.js")),
         "/cursor.css" => ("text/css", include_bytes!("../ui/cursor.css")),
         "/glass.js" => ("text/javascript", include_bytes!("../ui/glass.js")),
@@ -424,8 +429,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     } else {
         None
     };
+    // Establish the host's desktop region before its first frame. A framed
+    // preview stays an ordinary window, independent of all external windows.
+    let mut stack = (!windowed).then(|| layers::Layers::new(win.hwnd() as _));
     win.set_visible(true);
-    win.set_focus();
+    if !stack.as_ref().is_some_and(layers::Layers::native_in_front) {
+        win.set_focus();
+    }
     let mut startup_state = if preview { Ok(false) } else { startup::init() };
     let mut refresh_at = std::time::Instant::now();
     let mut keys = (false, false);
@@ -443,8 +453,22 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut drop_id = 0u64;
     let mut ready = false;
     let mut watch = (!windowed).then(|| nativefx::Watch::new(proxy.clone()));
+    let mut layout_pending = false;
+    let mut layout_at = refresh_at;
     event_loop.run(move |e, _, flow| {
         let now=std::time::Instant::now();
+        if now>=refresh_at || (layout_pending && now>=layout_at) {
+            if let Some(layers)=stack.as_mut(){
+                if layout_pending{nativefx::Watch::acknowledge_layout();}
+                layout_pending=false;
+                layers.refresh();
+                layout_at=now+std::time::Duration::from_millis(8);
+                if let Some(b)=edges.as_mut(){
+                    b.occlude_menu(layers.menu_gaps((29.*win.scale_factor()).round() as i32));
+                    if now<refresh_at {b.update(&win);}
+                }
+            }
+        }
         if ready && !queue.borrow().is_empty(){
             let requests=std::mem::take(&mut *queue.borrow_mut());
             for key in requests{let _=shell.evaluate_script(&format!("window.openApp?.({})",json!(key)));}
@@ -497,7 +521,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             }
             sample_at = now + std::time::Duration::from_millis(25);
         }
-        *flow=ControlFlow::WaitUntil(if detect { refresh_at.min(sample_at) } else { refresh_at });
+        let mut wake=if detect { refresh_at.min(sample_at) } else { refresh_at };
+        if layout_pending{wake=wake.min(layout_at);}
+        *flow=ControlFlow::WaitUntil(wake);
         let front=||{
             if win.is_minimized(){win.set_minimized(false);}
             unsafe{SetForegroundWindow(win.hwnd() as _);}
@@ -511,6 +537,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             } if window_id==win.id() => {let _=shell.evaluate_script("window.requestExit ? requestExit() : window.ipc.postMessage('[0,\"quit\",{}]')");},
             Event::LoopDestroyed=>{
                 watch.take();
+                stack.take();
                 if let Some(b)=edges.as_mut(){b.release();}
                 if diagnostic {
                     let _=std::fs::write(folder.join("edge-status.json"),r#"{"active":false,"visible":false}"#);
@@ -524,9 +551,19 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 macapps::shutdown();
             },
             Event::UserEvent(msg) => match msg {
+                Message::LayoutChanged=>{
+                    layout_pending=true;
+                    *flow=ControlFlow::WaitUntil(wake.min(layout_at));
+                }
+                Message::BrowserFocused(id)=>{
+                    if stack.is_some()&&web.is_active(id)&&unsafe{windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow()}==win.hwnd() as _{
+                        let _=shell.evaluate_script("WindowLayers.activateBrowser()");
+                    }
+                }
                 Message::WindowsChanged=>{
+                    refresh_at=now;
+                    *flow=ControlFlow::Poll;
                     if ready && edges.as_ref().is_some_and(|b|b.is_active()){
-                        refresh_at=now;
                         let _=shell.evaluate_script("window.windowChanged?.()");
                     }
                 },
@@ -541,11 +578,21 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 Message::Shortcut(k)=>{
                     if k=="desktop"{front();}
-                    let _=shell.evaluate_script(&format!("window.shortcut?.({})",json!(k)));
+                    let order=if matches!(k,"next"|"prev"){
+                        stack.as_mut().map(|s|{s.refresh();s.switch_order()}).unwrap_or_default()
+                    }else{Vec::new()};
+                    let _=shell.evaluate_script(&format!("window.shortcut?.({},{})",json!(k),json!(order)));
                 }
                 Message::Edge(mut v)=>{
                     if let Some(b)=edges.as_mut(){
-                        if v["action"]=="dock" {v["foreground"]=json!(system::foreground_id());}
+                        if v["action"]=="dock" {
+                            let mut foreground=system::foreground_id();
+                            if let Some(s)=stack.as_mut(){
+                                s.refresh();
+                                if foreground=="desktop"&&s.native_in_front(){foreground.clear();}
+                            }
+                            v["foreground"]=json!(foreground);
+                        }
                         b.control(&v);
                         if v["ready"]==true {let _=shell.evaluate_script("window.sendBars?.(true)");}
                         if v["action"].is_string(){let _=shell.evaluate_script(&format!("window.edgeAction?.({v})"));}
@@ -570,6 +617,14 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                         let _ = send.send_event(Message::Done(id, result));
                     };
                     match action.as_str() {
+                        "layers" if id==0=>{
+                            if let Some(s)=stack.as_mut(){
+                                s.update(&data,win.scale_factor());
+                                if let Some(b)=edges.as_mut(){
+                                    b.occlude_menu(s.menu_gaps((29.*win.scale_factor()).round() as i32));
+                                }
+                            }
+                        }
                         "desktop.ready"=>{ready=true;finish(Ok(Value::Null));}
                         "desktop.openAppData" => {
                             let root = app_data.clone();
@@ -653,6 +708,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                             "startup":startup_state.as_ref().copied().unwrap_or(false),
                             "startupError":startup_state.as_ref().err(),
                             "edges":edges.is_some(),
+                            "layers":stack.is_some(),
                             "windowed":windowed,
                             "preview":preview
                         }))),

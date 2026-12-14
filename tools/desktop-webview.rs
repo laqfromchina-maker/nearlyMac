@@ -154,10 +154,25 @@ fn desktop_webview() {
         .unwrap();
     let deadline = Instant::now() + Duration::from_secs(60);
     let mut result = String::new();
+    let mut signals = [false; 4];
     event_loop.run_return(|event, _, flow| {
         *flow = ControlFlow::WaitUntil(deadline);
         if let Event::UserEvent(msg) = event {
-            if let Some(log) = msg.strip_prefix("log:") {
+            if msg.starts_with("[0,\"layers\",") {
+                let packet: serde_json::Value = serde_json::from_str(&msg).unwrap();
+                let layout = &packet[2];
+                let panes = layout["panes"].as_array().unwrap();
+                signals[0] |= layout["raise"] == "settings";
+                signals[1] |= layout["retire"] == "settings";
+                signals[2] |= panes.len() >= 2;
+                signals[3] |= layout["cover"] == true;
+                for pane in panes {
+                    assert!(pane["w"].as_f64().unwrap() > 0. && pane["h"].as_f64().unwrap() > 0.);
+                    if let Some(points) = pane["polygon"].as_array() {
+                        assert!((3..=96).contains(&points.len()));
+                    }
+                }
+            } else if let Some(log) = msg.strip_prefix("log:") {
                 println!("{log}");
             } else if let Some(name) = msg.strip_prefix("capture:") {
                 assert!(name.bytes().all(|b| b.is_ascii_lowercase() || b == b'-'));
@@ -174,4 +189,8 @@ fn desktop_webview() {
         }
     });
     assert_eq!(result, "ok");
+    assert_eq!(
+        signals, [true; 4],
+        "missing layer IPC for raise, retire, overlapping panes or overlay"
+    );
 }

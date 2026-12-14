@@ -1,13 +1,15 @@
 'use strict';
-// Leave room for the distance-weighted lens, two separators and margins.
-// Fixed icons and arrows remain visible on every page, even on a narrow monitor.
-function dockMetrics(width,count,preferred,growth){
+// The pinned layout sets the Dock height and bottom gap. Running apps only
+// shrink the icons, then add pages once they reach the minimum size.
+function dockMetrics(width,count,preferred,growth,pinned=count){
   const minimum=32, gutter=79;
   const padding=2.3*growth;
-  const all=Math.floor((width-gutter)/(count*1.118+padding));
-  if(all>=minimum)return {size:Math.min(preferred,all),slots:count,scroll:false};
+  const fit=n=>Math.floor((width-gutter)/(n*1.118+padding));
+  const base=Math.max(minimum,Math.min(preferred,fit(pinned)));
+  const all=fit(count);
+  if(all>=minimum)return {base,size:Math.min(base,all),slots:count,scroll:false};
   const slots=Math.max(5,Math.floor(((width-gutter-60)/minimum-padding)/1.118));
-  return {size:minimum,slots,scroll:true};
+  return {base,size:minimum,slots,scroll:true};
 }
 // Using a fractional cursor pivot avoids a full-icon jump on crossing an icon centre.
 function dockPositions(centers,x,size,growth,width){

@@ -109,7 +109,7 @@ body.offer-shortcut #shortcuts{pointer-events:none}
 }
 #dock hr,#dock .dockArrow{transition:transform .16s ease-out}
 .dockItem{flex:none}
-.dockArrow{border-radius:8px;display:grid;place-items:center;background:#f9f9ff26;width:21px;height:calc(var(--dock-size) - 3px);color:var(--fg);z-index:110}
+.dockArrow{border-radius:8px;display:grid;place-items:center;background:#f9f9ff26;width:21px;height:calc(var(--dock-icon-size) - 3px);color:var(--fg);z-index:110}
 .dockArrow:hover{background:#fffa}
 .dockArrow:disabled{opacity:.38}
 .win .grip{touch-action:none;inset:auto;width:auto;height:auto;z-index:25}

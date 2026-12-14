@@ -22,7 +22,7 @@ const demoStore=[
 window.mockRpc=async (action,data={})=>{
   calls.push([action,data]);
   switch(action){
-    case 'config':return {preview:true,windowed:true,edges:false,library:'nearlyMacfile'};
+    case 'config':return {preview:true,windowed:true,edges:false,layers:true,library:'nearlyMacfile'};
     case 'windows':return JSON.parse(JSON.stringify(taskList));
     case 'display.list':case 'display.preview':case 'display.revert':{
       if(action==='display.preview')testPreview={id:'mock-display',seconds:15,token:123};

@@ -102,12 +102,26 @@
     const gap=innerHeight-rect.bottom;
     log('Dock',scale,'base',baseSize,'height',rect.height,'gap',gap);
     assert(Math.abs(gap-rect.height/3)<1,'one third dock clearance');
-    magnifyDock(dock,rect.x+35,prefs,baseSize);
+    magnifyDock(dock,rect.x+35,prefs,dockIconSize);
     await wait(230);
     assert(Math.abs(innerHeight-dock.getBoundingClientRect().bottom-gap)<1,'Dock baseline changed on hover');
-    magnifyDock(dock,-1e5,prefs,baseSize);
+    magnifyDock(dock,-1e5,prefs,dockIconSize);
   }
   setPref('scale',58);
+  const restingDock=dock.getBoundingClientRect();
+  for(const count of [10,48,0]){
+    window.taskList=Array.from({length:count},(_,i)=>({
+      id:String(i+1),group:'proc-test-'+i,name:'Test '+i,appName:'Test '+i,focus:i===0
+    }));
+    await scanWindows();
+    await until(()=>groups.size===count,'simulated windows did not reach Dock');
+    const current=dock.getBoundingClientRect();
+    assert(Math.abs(current.top-restingDock.top)<1&&Math.abs(current.bottom-restingDock.bottom)<1,
+      'running windows moved or resized the Dock');
+    assert(current.left>=0&&current.right<=innerWidth,'Dock overflowed the viewport');
+    assert($('.dockItem',dock).offsetWidth===dockIconSize,'Dock icon size did not apply');
+    assert((dockMax>0)===(count===48),'unexpected pagination');
+  }
   const a=openApp('settings','appearance');
   await wait(120);
   const strength=$('[data-bind=glassStrength]',a);
@@ -251,6 +265,10 @@
   assert(flights.has(a),'flight missing');
   const first=flights.get(a).animation;
   log('renderer',first.texture?'webgl':'fallback');
+  if(first.texture&&first.started){
+    const contour=WindowMotion.outline(a);
+    assert(contour?.length>=4&&contour.length<=96&&contour.flat().every(Number.isFinite),'missing GPU flight outline');
+  }
   await pressDock('settings',null,'desktop');
   await wait(620);
   assert(!flights.size&&!a.hidden&&!a.inert&&!a.classList.contains('motion-hidden'),'reversed flight leaked');
