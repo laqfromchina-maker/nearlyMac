@@ -410,7 +410,7 @@ fn encode_icon(size: usize, pixels: &[u8]) -> String {
     format!("data:image/x-icon;base64,{}", BASE64_STANDARD.encode(ico))
 }
 
-fn build_number() -> u32 {
+pub(crate) fn build_number() -> u32 {
     static BUILD: OnceLock<u32> = OnceLock::new();
     *BUILD.get_or_init(|| {
         let mut buf = [0u16; 32];
@@ -560,6 +560,21 @@ pub(crate) fn app_window(id: &str) -> Option<WindowKey> {
         .into_iter()
         .map(|(key, _)| key)
         .find(|key| key.id() == id && key.valid())
+}
+
+// A tray click may race the WebView's periodic Dock snapshot. Match a fresh
+// HWND by application identity, never by window titles or notification text.
+pub(crate) fn tray_window(app: &str, preferred: Option<&str>) -> Option<WindowKey> {
+    let mut windows = visible_windows();
+    if let Some(id) = preferred {
+        if let Some(index) = windows.iter().position(|(key, _)| key.id() == id) {
+            windows.swap(0, index);
+        }
+    }
+    windows
+        .into_iter()
+        .map(|(key, _)| key)
+        .find(|&key| identity::identify(key).app_id.as_deref() == Some(app) && key.valid())
 }
 
 // A Dock press must use live foreground ownership. The task list can be up

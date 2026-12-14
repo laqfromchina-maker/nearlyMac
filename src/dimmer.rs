@@ -1,4 +1,4 @@
-//! A software fallback for screens without a controllable backlight.
+//! Software dimming independent of the physical backlight.
 //! The UI thread owns a single layered window spanning the virtual desktop.
 //! No display settings, gamma ramps or monitor state are modified.
 
@@ -196,6 +196,44 @@ mod tests {
             assert!(u16::from(255 - opacity(n)) * 100 >= 35 * 255);
             assert!(opacity(n) <= opacity(n.saturating_sub(1)));
         }
+    }
+
+    #[test]
+    #[ignore = "briefly displays a nearly transparent layer across the Windows desktop"]
+    fn software_layer_spans_desktop_and_can_be_reset() {
+        let mut dimmer = Dimmer::new();
+        dimmer.set(99).unwrap();
+        let hwnd = dimmer.hwnd;
+        let mut rect = RECT::default();
+        let mut alpha = 0u8;
+        let mut flags = 0u32;
+        dimmer.update().unwrap();
+        unsafe {
+            assert_ne!(IsWindowVisible(hwnd), 0);
+            assert_ne!(GetWindowRect(hwnd, &mut rect), 0);
+            assert_eq!(
+                (
+                    rect.left,
+                    rect.top,
+                    rect.right - rect.left,
+                    rect.bottom - rect.top
+                ),
+                (
+                    GetSystemMetrics(SM_XVIRTUALSCREEN),
+                    GetSystemMetrics(SM_YVIRTUALSCREEN),
+                    GetSystemMetrics(SM_CXVIRTUALSCREEN),
+                    GetSystemMetrics(SM_CYVIRTUALSCREEN),
+                )
+            );
+            assert_ne!(
+                GetLayeredWindowAttributes(hwnd, null_mut(), &mut alpha, &mut flags),
+                0
+            );
+        }
+        assert_eq!((alpha, flags), (opacity(99), LWA_ALPHA));
+        dimmer.set(100).unwrap();
+        assert_eq!(unsafe { IsWindow(hwnd) }, 0);
+        assert_eq!(dimmer.level(), 100);
     }
 
     #[test]

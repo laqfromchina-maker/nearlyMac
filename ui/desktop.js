@@ -303,13 +303,24 @@ async function scanWindows(){
     scheduleBars();
   }finally{scanning=false;if(scanPending){scanPending=false;setTimeout(scanWindows,160);}}
 }
+let trayScanning=false,trayPending=false;
+const trayActivating=new Set();
 async function scanTray(){
-  if(currentDrag)return;
   if(!prefs.trayIcons){resident=[];statusBar();return;}
+  if(currentDrag)return;
+  if(trayScanning||trayActivating.size){trayPending=true;return;}
+  trayScanning=true;
   try{
     const a=await rpc('tray');
-    if(JSON.stringify(a)!==JSON.stringify(resident)){resident=a;statusBar();}
+    if(prefs.trayIcons&&JSON.stringify(a)!==JSON.stringify(resident)){
+      resident=a;statusBar();
+      if(activeStatus()==='tray')trayMenu($('#bar [data-s=tray]'));
+    }
   }catch{ /* Explorer might be restarting */ }
+  finally{
+    trayScanning=false;
+    if(trayPending&&!trayActivating.size){trayPending=false;setTimeout(scanTray,180);}
+  }
 }
 function trayArt(entry){
   if(entry.appId&&names[entry.appId])return art(entry.appId);
@@ -325,13 +336,43 @@ function trayHtml(){
 function trayMenu(btn){
   menu([...resident.map(r=>[r.name,()=>activateTray(r.id),r.native?'托盘':'后台应用']),resident.length&&'-',
     ['显示 Windows 任务栏',()=>rpc('minimize')],['状态栏设置…',command('settings','center')]],btn.getBoundingClientRect().x-72,31,btn);
+  const items=resident;
+  popup.oncontextmenu=e=>{
+    const item=items[e.target.closest('button')?.dataset.index];
+    if(item)trayOptions(item.id,e.clientX,e.clientY);
+  };
 }
-async function activateTray(id){
+function trayOptions(id,x,y=31){
+  const entry=resident.find(r=>r.id===id);
+  if(!entry)return scanTray();
+  menu([
+    ['打开“'+entry.name+'”',()=>activateTray(id)],
+    entry.native&&['执行托盘默认操作',()=>activateTray(id,true)],
+    entry.appId&&['从开始菜单启动',()=>openApp(entry.appId,'new')],
+    '-', ['显示 Windows 任务栏',()=>rpc('minimize')],
+  ],x,y);
+}
+async function activateTray(id,nativeOnly=false){
   dismiss();
+  closeOverlay();
+  if(trayActivating.has(id))return;
   const r=resident.find(r=>r.id===id);
-  if(r?.appId&&groups.has(r.appId))return focusGroup(r.appId);
-  try{await rpc('tray.activate',{id});}catch(err){toast(err);}
-  setTimeout(scanWindows,400);
+  if(!r){toast('托盘项目已变化，正在刷新');return scanTray();}
+  trayActivating.add(id);
+  try{
+    const wins=groups.get(r.appId);
+    const front=wins?.find(w=>w.focus)||wins?.find(w=>w.id===lastDockWindow.get(r.appId))||wins?.[0];
+    if(front&&!nativeOnly)revealSpace('task:'+front.id);
+    // Native activation rechecks the live window list and the tray. A stale
+    // Dock snapshot must not swallow a click after "close to tray".
+    await rpc('tray.activate',{id,preferred:front?.id,nativeOnly});
+  }catch(err){
+    toast(err);trayPending=true;
+  }finally{
+    trayActivating.delete(id);
+    setTimeout(scanWindows,160);
+    if(!trayActivating.size&&trayPending){trayPending=false;setTimeout(scanTray,180);}
+  }
 }
 async function loadMacCatalog(){
   const apps=await rpc('mac.list');
@@ -350,7 +391,10 @@ window.sendBars=function(force=false){
   if(!hostConfig.edges)return;
   const foreground=groups.get(activeExternal)?.[0];
   const insideFull=!!topPane?.classList.contains('immersive')&&!topPane.hidden&&overlay.hidden;
-  const state={insideFull,taskbar:!!prefs.hideTaskbar,size:baseSize,iconSize:dockIconSize,enabled:prefs.shellBars,hide:prefs.autoHide};
+  const pauseAnimations=!!(prefs.shellBars&&prefs.pauseAnimations&&!hostConfig.preview);
+  if(pauseAnimations)motionBeforePause??=motionPreference.matches;
+  else motionBeforePause=undefined;
+  const state={insideFull,taskbar:!!prefs.hideTaskbar,pauseAnimations,size:baseSize,iconSize:dockIconSize,enabled:prefs.shellBars,hide:prefs.autoHide};
   const title=!externalTitle||insideFull?(titles[topPane?.dataset.app||'finder']||'访达'):foreground?.appName||names[previousGroup]||'nearlyMac';
   state.menuKey=menuKey;
   state.openStatus=activeStatus();
@@ -389,6 +433,7 @@ window.edgeAction=async function(v){
   if(!(v.action==='status'&&activeStatus()===v.id||v.action==='bar'&&menuKey===v.id))
     rpc('raise').catch(toast);
   if(v.action==='context')appMenu({clientX:v.x,clientY:v.y},v.id);
+  else if(v.action==='trayOptions')trayOptions(v.id,v.x);
   else if(v.action==='bar')$('#bar [data-key="'+v.id+'"]')?.click();
   else if(v.action==='status')$('#bar [data-s="'+v.id+'"]')?.click();
 };

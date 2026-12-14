@@ -112,7 +112,7 @@ function traffic() {
 }
 const defaults = {
   macPointer:true,shakePointer:true,
-  theme: 'light', glassStrength:65,hideTaskbar:false,pairedWall:false,quiet:false,followTransparency:false,
+  theme: 'light', glassStrength:65,hideTaskbar:true,pauseAnimations:true,pairedWall:false,quiet:false,followTransparency:false,
   accent: '#007aff',
   wall: 'islands',
   scale: 58,
@@ -159,7 +159,11 @@ if(!Object.hasOwn(wallpaperNames,prefs.wall)&&!Object.hasOwn(guangyuNames,prefs.
   prefs.wall=defaults.wall;
 }
 const motionPreference=matchMedia('(prefers-reduced-motion: reduce)');
-const reducedMotion=()=>prefs.reduce||!!(prefs.followMotion&&motionPreference.matches);
+// Our temporary Windows setting also changes the WebView media query. Keep
+// honoring the user's original accessibility choice while we own that change.
+let motionBeforePause;
+const systemReducedMotion=()=>motionBeforePause??motionPreference.matches;
+const reducedMotion=()=>prefs.reduce||!!(prefs.followMotion&&systemReducedMotion());
 if(!prefs.revision||prefs.revision<2){
   // v1 serialized the old, disabled-by-default five-window option with every change.
   prefs.showRunning=true; prefs.revision=2; save('preferences',prefs);
@@ -167,6 +171,11 @@ if(!prefs.revision||prefs.revision<2){
 if(prefs.revision<3){
   if(prefs.iconStyle==='mac')prefs.iconStyle='vector';
   prefs.revision=3;save('preferences',prefs);
+}
+if(prefs.revision<4){
+  // Earlier builds serialized hideTaskbar:false even on an untouched profile.
+  prefs.hideTaskbar=true;
+  prefs.revision=4;save('preferences',prefs);
 }
 let statusInfo = { online: navigator.onLine, user: '', battery: null, build: 0 },
   hostConfig = { startup: false },

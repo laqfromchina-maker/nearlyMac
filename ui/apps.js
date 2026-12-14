@@ -156,7 +156,7 @@ function mountSettings(root, initial = 'appearance') {
         switcher('降低透明度', 'opaque','优先使用实色背景，提高文字对比度'),
         switcher('跟随 Windows 透明效果','followTransparency','系统关闭透明效果时，自动为 nearlyMac 使用实色背景'),
         switcher('减弱动态效果', 'reduce'),
-        switcher('跟随 Windows 减弱动态效果','followMotion',motionPreference.matches?'Windows 当前已关闭动画。开启此项会暂停窗口过渡。':'Windows 当前允许动画。'),
+        switcher('跟随 Windows 减弱动态效果','followMotion',systemReducedMotion()?'Windows 已关闭动画。开启此项会暂停窗口过渡。':'按 Windows 原有偏好判断，忽略程序坞临时关闭的动画。'),
       ) +
       group(iconStyle(), externalWindows()) +
       group(login()),
@@ -185,7 +185,8 @@ function mountSettings(root, initial = 'appearance') {
         switcher('显示正在运行的 Windows 窗口','showRunning'),
         switcher('Windows 窗口使用程序坞动画','windowsMotion','在主屏幕上打开、最小化或还原窗口时显示过渡。减弱动态效果优先。'),
         switcher('在其他窗口前显示程序坞','shellBars','菜单栏留在桌面层。最大化或全屏时两栏自动隐藏，可从屏幕上下边缘唤出。'),
-        switcher('临时自动隐藏 Windows 任务栏','hideTaskbar',hostConfig.preview?'预览模式保持 Windows 原设置':'最小化或退出时恢复。此选项会影响所有屏幕。',!!hostConfig.preview),
+        switcher('临时关闭 Windows 动画','pauseAnimations',hostConfig.preview?'预览模式保留 Windows 原设置':'避免系统动画与程序坞重叠。最小化美化层或退出时恢复。',!!hostConfig.preview||!prefs.shellBars),
+        switcher('临时隐藏 Windows 任务栏','hideTaskbar',hostConfig.preview?'预览模式保留 Windows 原设置':'隐藏各屏幕任务栏。可从通知区域的「…」切回 Windows。',!!hostConfig.preview||!prefs.shellBars),
       ) + heading('桌面') + group(
         switcher('显示桌面图标','icons'),
         range('图标大小','desktopSize',48,94,' px'),
@@ -247,7 +248,7 @@ function mountSettings(root, initial = 'appearance') {
       heading('硬件与网络')+group(link('os','printers','打印机'),link('pref','touchpad','触控板'),link('pref','proxy','系统代理'),link('pref','vpn','VPN'),link('os','taskbar','系统任务栏'))+
       heading('其他')+controls(['clipboard','剪贴板历史'],['focus','Windows 免打扰'],['lock','锁屏界面'],['multitask','系统多任务处理']),
     about: () =>
-      `<div class="aboutLogo">${appIcon('computer')}<h2>nearlyMac 桌面</h2><p>版本 0.3.4</p></div>` +
+      `<div class="aboutLogo">${appIcon('computer')}<h2>nearlyMac 桌面</h2><p>版本 0.3.5</p></div>` +
       group(
         `<div class="setRow">操作系统<span>${esc(statusInfo.os || 'Windows')} · ${Number(statusInfo.build)}</span></div>
         <div class="setRow">显示分辨率<span>${Math.round(screen.width * devicePixelRatio)} × ${Math.round(screen.height * devicePixelRatio)}</span></div>`,
@@ -375,7 +376,7 @@ function mountSettings(root, initial = 'appearance') {
       setPref(k,+el.value);
     }else {
       setPref(k,el.type==='checkbox'?el.checked:el.value);
-      if(k==='pairedWall'||k==='stageManager')render();
+      if(k==='pairedWall'||k==='stageManager'||k==='shellBars')render();
     }
   });
 }

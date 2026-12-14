@@ -785,6 +785,7 @@ function dismiss() {
   popup.hidden = true;
   popup.innerHTML = '';
   popup.onclick = null;
+  popup.oncontextmenu = null;
   syncWeb();
 }
 function pop(content, x, y, cls, owner) {
@@ -1031,6 +1032,10 @@ function controls(btn) {
     }
   };
 }
+$('#bar aside').oncontextmenu = e => {
+  const id=e.target.closest('[data-tray]')?.dataset.tray;
+  if(id)trayOptions(id,e.clientX);
+};
 $('#bar aside').onclick = (e) => {
   const btn = e.target.closest('button');
   if (!btn) return;

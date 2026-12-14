@@ -83,15 +83,26 @@ function measureDesktopFrames(button,result) {
   requestAnimationFrame(sample);
 }
 function mountDisplay(container){
+  // Keep the sliders mounted even while the monitor mode driver is busy.
+  // Replacing a range input mid-gesture can lose the final pointer event.
+  container.innerHTML='<div data-display-picker><p>正在读取显示器信息…</p></div>'+
+    '<div class="setGroup" data-brightness></div><div data-display-tools></div>';
   let selected='', data, ticker=0, busy=false;
   const hz=n=>n<=1?'默认':n+' Hz';
   const resolution=m=>m.width+' × '+m.height;
   const get=selector=>$(selector,container);
+  const picker=get('[data-display-picker]'), tools=get('[data-display-tools]');
+  mountBrightness(get('[data-brightness]'));
+  function reload(){
+    lights.hardware.refresh();
+    lights.software.refresh();
+    load();
+  }
   async function load(action='list',payload={}){
     if(busy||!container.isConnected)return;
     busy=true;
     clearInterval(ticker);
-    for(const n of $$('button',container))n.disabled=true;
+    for(const n of $$('[data-display-picker] button, [data-display-tools] button',container))n.disabled=true;
     try{
       data=await rpc('display.'+action,payload);
       if(!container.isConnected)return;
@@ -102,8 +113,9 @@ function mountDisplay(container){
       if(action!=='list'){
         toast(error);busy=false;return await load();
       }
-      container.innerHTML=`<div class="setGroup"><div class="setRow">${esc(error.message)}<button data-reload>重试</button></div></div>`;
-      get('[data-reload]').onclick=()=>load();
+      tools.replaceChildren();
+      picker.innerHTML=`<div class="setGroup"><div class="setRow">${esc(error.message)}<button data-reload>重试</button></div></div>`;
+      get('[data-reload]').onclick=reload;
     }finally{busy=false;}
   }
   function render(){
@@ -111,8 +123,9 @@ function mountDisplay(container){
     const {displays,pending}=data;
     const owner=displays.find(d=>d.id===(pending?.id||selected))||displays.find(d=>d.primary)||displays[0];
     if(!owner){
-      container.innerHTML='<p>没有可用的显示设备。</p><button class="refreshDisplays" data-reload>重新检测显示器</button>';
-      get('[data-reload]').onclick=()=>load();return;
+      tools.replaceChildren();
+      picker.innerHTML='<p>没有可用的显示设备。</p><button class="refreshDisplays" data-reload>重新检测显示器</button>';
+      get('[data-reload]').onclick=reload;return;
     }
     selected=owner.id;
     const current=owner.current, sizes=displaySizes(owner.modes);
@@ -121,7 +134,7 @@ function mountDisplay(container){
     let choice=active, mode=active.modes.find(m=>m.hz===current.hz), wantedHz=current.hz, expanded=false;
     const disabled=pending?'disabled':'';
     const higher=!pending&&smootherMode(current,owner.modes);
-    container.innerHTML=`
+    picker.innerHTML=`
       ${pending?`<div class="displayConfirm" role="alert"><strong>要保留这些显示设置吗？</strong>
         <span data-count></span><div><button data-revert>恢复原设置</button>
         <button class="primary" data-keep ${pending.error?'disabled':''}>保留更改</button></div></div>`:''}
@@ -142,8 +155,8 @@ function mountDisplay(container){
           <strong data-selection></strong>
         </div><button class="primary" data-apply disabled>试用 15 秒</button></div>
       </div>
-      <p>仅列出该显示器支持的组合。更改会影响 Windows 桌面。15 秒内没有确认，nearlyMac 会尝试恢复原来的显示模式。</p>
-      <div class="setGroup"><div class="setRow" data-brightness></div></div>
+      <p>仅列出该显示器支持的组合。更改会影响 Windows 桌面。15 秒内没有确认，nearlyMac 会尝试恢复原来的显示模式。</p>`;
+    tools.innerHTML=`
       <div class="setGroup"><div class="setRow measureFrame">
         <div>桌面刷新检测<small data-measured aria-live="polite">测量 nearlyMac 当前窗口的实际刷新间隔。</small></div>
         <button data-measure ${disabled}>开始测量</button></div></div>
@@ -190,7 +203,6 @@ function mountDisplay(container){
     }
     all.onclick=()=>{expanded=!expanded;renderSizes();};
     renderSizes();renderRates();
-    mountBrightness(get('[data-brightness]'));
     get('[data-measure]').onclick=()=>measureDesktopFrames(get('[data-measure]'),get('[data-measured]'));
     if(higher)get('[data-raise-hz]').onclick=()=>{
       if(!busy&&!pending&&owner.modes.includes(higher))
@@ -201,7 +213,7 @@ function mountDisplay(container){
       if(!busy&&!pending&&!apply.disabled&&owner.modes.includes(mode))
         load('preview',{id:owner.id,width:mode.width,height:mode.height,hz:mode.hz});
     };
-    get('[data-reload]').onclick=()=>load();
+    get('[data-reload]').onclick=reload;
     for(const b of $$('[data-monitor]',container))b.onclick=()=>{
       if(pending||busy)return;
       const id=displays[+b.dataset.monitor].id;
@@ -221,7 +233,6 @@ function mountDisplay(container){
       if(pending.error)clearInterval(ticker);
     }
   }
-  container.innerHTML='<p>正在读取显示器信息…</p>';
   load();
 }
 async function mountStorage(container){
@@ -254,51 +265,89 @@ async function openDownloads(){
   }catch(err){toast(err);}
 }
 
-let brightnessQueue=Promise.resolve();
-function scheduleBrightness(task){
-  const next=brightnessQueue.then(task);
-  brightnessQueue=next.catch(()=>{});
-  return next;
-}
-async function mountBrightness(container) {
-  container.innerHTML=`<label>${icon('sun')}屏幕亮度 · 检测中</label>
-    <input type="range" disabled aria-label="屏幕亮度" min="0" max="100">`;
-  const slider=$('input',container),label=$('label',container);
-  let software=false,devices=0;
-  let timer=0,version=0;
-  const caption=()=>{
-    label.innerHTML=icon('sun')+'屏幕亮度 · '+slider.value+'%'+(software?'　软件调光':devices>1?'　'+devices+' 台显示器':'');
-    label.title=software?'当前设备没有可用的硬件亮度接口。全局软件调光覆盖 Windows 普通窗口，退出后恢复，100% 为原亮度。':'调整支持此功能的显示器实际亮度';
-  };
-  async function fallback(){
-    const a=await rpc('dim.get');software=true; slider.value=a.level;
-    caption();slider.disabled=false;
-  }
-  try{
-    await scheduleBrightness(async()=>{
-      if(!container.isConnected)return;
-      const dim=await rpc('dim.get');
-      if(dim.level<100)return fallback();
-      const data=await rpc('brightness.get');
-      slider.value=data.level;devices=data.devices;caption();slider.disabled=false;
-    });
-  }catch{await fallback();}
-  slider.oninput=e=>{
-    if(!e.isTrusted)return;
-    const level=+slider.value,stamp=++version;
-    caption();clearTimeout(timer);
-    timer=setTimeout(()=>scheduleBrightness(async()=>{
-      if(version!==stamp)return;
-      try{
-        const written=await rpc(software?'dim.set':'brightness.set',{level});
-        if(written.failed)toast('部分显示器未能调整亮度');
-        if(stamp===version){slider.value=written.level;caption();}
-      }catch(error){
-        toast(error);
-        if(!software)await fallback();
+// One independent queue per device, shared by Settings and Control Center.
+// Coalesce intermediate writes without losing the last drag on popup close.
+function brightnessChannel(action, delay, paint) {
+  let level=null, status='检测中', detail='', pending=null, busy=false, timer=0;
+  const render=()=>paint({level,status,detail,busy});
+  async function run(value){
+    busy=true;
+    const write=value!==null;
+    if(!write){status='检测中';detail='';render();}
+    try{
+      const result=await rpc(action+(write?'.set':'.get'),write?{level:value}:{});
+      if(!Number.isFinite(result.level)||result.level<0||result.level>100)throw Error('没有可用的亮度读数');
+      if(pending===null)level=result.level;
+      status=result.failed?'部分可用':result.devices>1?result.devices+' 台':'';
+      detail=result.failed?'有 '+result.failed+' 台显示器无法调节':'';
+      if(result.failed&&write&&pending===null)toast(detail);
+    }catch(err){
+      if(pending===null){
+        level=null;
+        status=write?'调节失败':'不可用';
+        detail=String(err.message||err);
+        if(write)toast(detail);
       }
-    }),software?12:120);
+    }finally{
+      busy=false;
+      render();
+      if(!timer&&pending!==null)flush();
+    }
+  }
+  function flush(){
+    timer=0;
+    if(busy||pending===null)return;
+    const value=pending;
+    pending=null;
+    run(value);
+  }
+  return {
+    refresh(){
+      render();
+      if(!busy&&pending===null)run(null);
+    },
+    set(value){
+      if(level===null||!Number.isInteger(value)||value<0||value>100)return;
+      pending=level=value;
+      render();
+      if(action==='brightness'){clearTimeout(timer);timer=0;}
+      if(!timer)timer=setTimeout(flush,delay);
+    }
   };
+}
+function paintBrightness(kind,{level,status,detail,busy}){
+  for(const row of $$('[data-light="'+kind+'"]')){
+    const input=$('input',row), retry=$('button',row);
+    input.disabled=level===null;
+    input.value=level??0;
+    $('output',row).textContent=level===null?status:[status,level+'%'].filter(Boolean).join(' · ');
+    retry.disabled=busy;
+    retry.hidden=level!==null&&!detail;
+    row.title=detail||row.dataset.hint;
+  }
+}
+const lights={
+  hardware:brightnessChannel('brightness',120,state=>paintBrightness('hardware',state)),
+  software:brightnessChannel('dim',16,state=>paintBrightness('software',state)),
+};
+function mountBrightness(container){
+  const row=(kind,glyph,title,hint)=>`
+    <div class="lightRow" data-light="${kind}" data-hint="${hint}">
+      <div class="lightHeading">${icon(glyph,16)}<strong>${title}</strong>
+        <output aria-live="polite">检测中</output>
+        <button type="button" aria-label="重新检测${title}" title="重新检测${title}" hidden>${icon('refresh',14)}</button>
+      </div>
+      <input type="range" min="0" max="100" disabled aria-label="${title}" aria-description="${hint}">
+      <small>${hint}</small>
+    </div>`;
+  container.innerHTML=row('hardware','sun','硬件调光','同步调整支持调光的显示器，退出后保留。')+
+    row('software','screen','软件调光','叠加到整个桌面，调至 100% 或退出即可关闭。');
+  for(const el of $$('[data-light]',container)){
+    const channel=lights[el.dataset.light];
+    $('button',el).onclick=()=>channel.refresh();
+    $('input',el).oninput=e=>{if(e.isTrusted)channel.set(+e.target.value);};
+    channel.refresh();
+  }
 }
 window.askImport=({id,name,count})=>{
   dismiss();closeOverlay();

@@ -10,6 +10,7 @@ window.addEventListener('unhandledrejection',e=>errors.push(e.reason?.stack||Str
 window.fetch=async()=>{throw new Error('test offline')};
 window.calls=[];
 window.taskList=[];
+window.mockLight={hardware:68,software:82,available:true};
 const testModes=[1280,1600,1920,2560,3840].flatMap(w=>(w===3840?[17,30,60]:[60]).map(hz=>({width:w,height:w*9/16,hz})));
 let testPreview=null;
 const demoReceipt={matched:true,managed:true,scope:'user',version:'1.0',installedAt:1797085500,time:1797085500,operation:'install'};
@@ -24,7 +25,15 @@ window.mockRpc=async (action,data={})=>{
   switch(action){
     case 'config':return {preview:true,windowed:true,edges:false,layers:true,library:'nearlyMacfile'};
     case 'windows':return JSON.parse(JSON.stringify(taskList));
+    case 'brightness.get':case 'brightness.set':
+      if(!mockLight.available)throw Error('硬件不可用');
+      if(action==='brightness.set')mockLight.hardware=data.level;
+      return {level:mockLight.hardware,devices:2};
+    case 'dim.get':case 'dim.set':
+      if(action==='dim.set')mockLight.software=data.level;
+      return {level:mockLight.software};
     case 'display.list':case 'display.preview':case 'display.revert':{
+      if(action==='display.list'&&mockLight.modes)await mockLight.modes;
       if(action==='display.preview')testPreview={id:'mock-display',seconds:15,token:123};
       if(action==='display.revert')testPreview=null;
       return {pending:testPreview,displays:[{primary:true,id:'mock-display',name:'4K 显示器',current:testModes[testPreview?6:4],modes:testModes}]};
@@ -42,7 +51,8 @@ window.mockRpc=async (action,data={})=>{
       const item=demoStore.find(i=>i.id===data.id);
       return {...item,installedVersion:item.version,blocked:'当前版本已安装'};
     }
-    case 'tray':return [{id:'test-tray',native:true,name:'托盘测试'}];
+    case 'tray':return [{id:'test-tray',native:true,name:'托盘测试',appId:'app-tray-test'}];
+    case 'tray.activate':return true;
     case 'status':return {user:'nearlyMac',online:false,build:22621,os:'Windows 11',battery:84};
     case 'volume':return {level:74,mute:false};
     case 'account':return {user:'nearlyMac',folders:[]};

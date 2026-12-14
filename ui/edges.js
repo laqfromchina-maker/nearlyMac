@@ -284,6 +284,8 @@ document.onclick=e=>{
 };
 document.oncontextmenu=e=>{
   e.preventDefault();
+  const tray=e.target.closest('[data-tray]')?.dataset.tray;
+  if(tray)return post({action:'trayOptions',id:tray,x:e.clientX});
   const id=e.target.closest('.dockItem')?.dataset.id;
   if(id&&!gesture?.ghost)post({action:'context',id,x:e.clientX,y:e.clientY});
 };

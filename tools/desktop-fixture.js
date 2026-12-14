@@ -34,6 +34,19 @@
     assert(pairedWallpaper(id,true).endsWith('-dark')&&!pairedWallpaper(id,false).endsWith('-dark'),'missing pair '+id);
   }
   await capture('desktop');
+  assert(prefs.hideTaskbar&&prefs.pauseAnimations,'default Windows integration missing after upgrade');
+  await until(()=>resident.length,'test tray did not load');
+  const trayClick=()=>window.edgeAction({action:'tray',id:'test-tray'});
+  groups.set('app-tray-test',[{id:'stale-window'}]);
+  await Promise.all([trayClick(),trayClick()]);
+  groups.delete('app-tray-test');
+  const trayCalls=()=>calls.filter(([k])=>k==='tray.activate');
+  assert(trayCalls().length===1&&trayCalls()[0][1].preferred==='stale-window','duplicate activation or stale Dock entry bypassed tray validation');
+  await window.edgeAction({action:'trayOptions',id:'test-tray',x:800});
+  assert(popup.textContent.includes('从开始菜单启动'),'tray options');
+  $('button[data-index="1"]',popup).click();
+  assert(trayCalls().length===2&&trayCalls()[1][1].nativeOnly,'native tray action');
+  await wait(20);
   for(const name of ['tray','network','sound','center','date','notifications','power','spot','spaces']){
     const click=()=>window.edgeAction({action:'status',id:name});
     await click();
@@ -124,6 +137,12 @@
   }
   const a=openApp('settings','appearance');
   await wait(120);
+  a.goto('dock');await wait(80);
+  for(const key of ['hideTaskbar','pauseAnimations']){
+    const option=$('[data-bind="'+key+'"]',a);
+    assert(option?.checked&&option.disabled,'preview must not alter Windows preferences: '+key);
+  }
+  a.goto('appearance');await wait(80);
   const strength=$('[data-bind=glassStrength]',a);
   strength.value=100;strength.dispatchEvent(new Event('input',{bubbles:true}));
   await capture('glass');
@@ -163,8 +182,37 @@
   assert($('#wall').style.backgroundImage.includes('prism.svg'),'light pair missing');
   setPref('pairedWall', false);
   $('[data-wall="islands"]',a).click();
+  let rejectModes;
+  mockLight.modes=new Promise((_,reject)=>{rejectModes=reject;});
   a.goto('display');await wait(80);
   const display=selector=>$(selector,a);
+  const light=(kind,root=a)=>$('[data-light="'+kind+'"] input',root);
+  const softwareSlider=light('software');
+  assert(!display('[data-monitor]')&&softwareSlider&&!softwareSlider.disabled,'display query blocked software dimming');
+  rejectModes(Error('模拟显示模式读取失败'));
+  await until(()=>display('[data-reload]'),'missing mode retry');
+  assert(softwareSlider===light('software')&&!softwareSlider.disabled,'display failure replaced brightness control');
+  mockLight.modes=null;
+  display('[data-reload]').click();
+  await until(()=>display('[data-monitor]'),'mode reload');
+  assert(softwareSlider===light('software'),'mode reload replaced brightness control');
+  assert(!calls.some(([k])=>k==='brightness.set'||k==='dim.set'),'mount changed a light level');
+  assert(light('hardware').value==='68'&&light('software').value==='82','simultaneous brightness levels');
+  mockLight.available=false;
+  await window.edgeAction({action:'status',id:'center'});
+  await until(()=>light('hardware',popup)?.disabled&&!light('software',popup)?.disabled,'hardware failure disables only one control');
+  assert(!light('software').disabled&&light('software').value==='82','software lost in settings');
+  await capture('brightness');
+  mockLight.available=true;
+  $('[data-light=hardware] button',popup).click();
+  await until(()=>!light('hardware').disabled&&!light('hardware',popup).disabled,'retry hardware brightness');
+  light('hardware').scrollIntoView({block:'center'});
+  await capture('dual-light');
+  lights.hardware.set(48);lights.software.set(71);
+  assert(light('hardware',popup).value==='48'&&light('software').value==='71','settings and center out of sync');
+  dismiss();
+  await until(()=>mockLight.hardware===48&&mockLight.software===71,'writes lost when popup closed');
+  log('Dual brightness controls, hardware retry and independent software dimming passed');
   assert(display('[data-raise-hz]')?.textContent.includes('60 Hz'),'low refresh recommendation');
   assert(!calls.some(([k])=>k==='display.preview'),'selection applied without consent');
   await capture('display');

@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod activity;
+mod animations;
 mod assistant_tools;
 mod audio;
 mod brightness;
@@ -24,6 +25,7 @@ mod nativefx;
 mod network;
 mod platform;
 mod services;
+mod shell_guard;
 mod shortcuts;
 mod stack_windows;
 mod stage;
@@ -199,7 +201,10 @@ fn main() {
         return cursor::helper();
     }
     if std::env::args().nth(1).as_deref() == Some("--taskbar-session") {
-        return taskbar::helper();
+        return shell_guard::helper(shell_guard::Effect::Taskbar);
+    }
+    if std::env::args().nth(1).as_deref() == Some("--animation-session") {
+        return shell_guard::helper(shell_guard::Effect::Animations);
     }
     if let Err(err) = run() {
         let text: Vec<u16> =
@@ -439,8 +444,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut startup_state = if preview { Ok(false) } else { startup::init() };
     let mut refresh_at = std::time::Instant::now();
     let mut keys = (false, false);
-    let mut taskbar = taskbar::Taskbar::new();
+    let mut taskbar = shell_guard::Guard::new(shell_guard::Effect::Taskbar);
+    let mut animations = shell_guard::Guard::new(shell_guard::Effect::Animations);
     let mut hide_taskbar = false;
+    let mut pause_animations = false;
     let mut cursor = cursor::Cursor::new();
     let mut mac_cursor = false;
     let mut shake = cursor::Shake::new();
@@ -488,8 +495,12 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
             }
-            if let Err(e)=taskbar.update(!preview && hide_taskbar && edges.as_ref().is_some_and(|b|b.is_active()) && !win.is_minimized()) {
-               hide_taskbar=false;
+            // The edge surface is ready before indexing every Start Menu icon.
+            let managing=!preview && edges.as_ref().is_some_and(|b|b.is_active()) && !win.is_minimized();
+            if let Err(e)=taskbar.update(managing && hide_taskbar) {
+               let _=shell.evaluate_script(&format!("toast({})",json!(e)));
+            }
+            if let Err(e)=animations.update(managing && pause_animations) {
                let _=shell.evaluate_script(&format!("toast({})",json!(e)));
             }
             if let Err(e)=cursor.update(!preview && mac_cursor && !win.is_minimized()) {
@@ -544,7 +555,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 shortcuts::shutdown();
                 display::shutdown();
-                let _=taskbar.update(false);
+                taskbar.release();
+                animations.release();
                 let _=cursor.update(false);
                 let _=dimmer.set(100);
                 system::restore_windows();
@@ -625,7 +637,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                                 }
                             }
                         }
-                        "desktop.ready"=>{ready=true;finish(Ok(Value::Null));}
+                        "desktop.ready"=>{ready=true;refresh_at=now;finish(Ok(Value::Null));}
                         "desktop.openAppData" => {
                             let root = app_data.clone();
                             thread::spawn(move || finish(system::open_app_data(&root)));
@@ -649,8 +661,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                             }else{finish(Err("拖入的文件已变化，请重新确认".into()));}
                         }
                         "dim.get"=>finish(Ok(json!({"level":dimmer.level()}))),
-                        "dim.set"=>finish(dimmer.set(data["level"].as_u64().unwrap_or(100).min(100) as u8).map(|_|json!({"level":dimmer.level()}))),
+                        "dim.set"=>finish(match data["level"].as_u64() {
+                            Some(level @ 0..=100)=>dimmer.set(level as u8).map(|_|json!({"level":dimmer.level()})),
+                            _=>Err("软件调光亮度必须在 0 到 100 之间".into()),
+                        }),
                         "quit" => {
+                            taskbar.release();
+                            animations.release();
                             if let Some(b)=edges.as_mut(){b.release();}
                             if diagnostic {let _=std::fs::write(folder.join("edge-status.json"),r#"{"active":false,"visible":false}"#);}
                             *flow=ControlFlow::Exit;
@@ -660,6 +677,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                         s if s.starts_with("devices.")=>{thread::spawn(move||finish(devices::handle(&action,&data)));},
                         "minimize" => {
                             if let Some(b)=edges.as_mut(){b.pause();}
+                            taskbar.release();
+                            animations.release();
                             win.set_minimized(true);
                             finish(Ok(Value::Null))
                         }
@@ -685,6 +704,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                         "bars"=>{
                             if let Some(b)=edges.as_mut(){
                                 hide_taskbar=data["taskbar"]==true;
+                                pause_animations=data["pauseAnimations"]==true;
+                                refresh_at=now;
                                 b.configure(&data);
                                 if data.get("dock").is_some(){b.paint(&data);}
                                 b.update(&win);finish(Ok(b.report()));

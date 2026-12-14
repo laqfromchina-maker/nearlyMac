@@ -1,10 +1,12 @@
-//! Read only the two Explorer notification toolbars. Match accessible names
-//! against trusted labels locally; never return button labels or tooltip text.
+//! Bind Explorer notification icons to stable application identities. Only
+//! canonical names leave this module, never account, message or tooltip text.
 use crate::system;
+mod buttons;
+#[cfg(test)]
+mod probe;
 use serde_json::{json, Value};
 use std::{
     collections::{HashMap, HashSet},
-    ptr::{null, null_mut},
     sync::{
         atomic::{AtomicBool, Ordering},
         mpsc, LazyLock, Mutex,
@@ -12,21 +14,10 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use windows::{
-    core::Interface,
-    Win32::{
-        Foundation::HWND,
-        System::Variant::VARIANT,
-        UI::Accessibility::{AccessibleObjectFromWindow, IAccessible},
-    },
-};
-use windows_sys::{
-    w,
-    Win32::{
-        Foundation::{CloseHandle, INVALID_HANDLE_VALUE},
-        System::Diagnostics::ToolHelp::*,
-        UI::WindowsAndMessaging::*,
-    },
+use windows_sys::Win32::{
+    Foundation::{CloseHandle, INVALID_HANDLE_VALUE},
+    System::{Diagnostics::ToolHelp::*, RemoteDesktop::ProcessIdToSessionId},
+    UI::WindowsAndMessaging::*,
 };
 
 struct Resident {
@@ -97,6 +88,14 @@ const RESIDENTS: &[Resident] = &[
         names: &["Snipaste"],
         files: &["snipaste.exe"],
     },
+    Resident {
+        names: &["ChatGPT"],
+        files: &["chatgpt.exe"],
+    },
+    Resident {
+        names: &["ToDesk"],
+        files: &["todesk.exe"],
+    },
 ];
 
 type Catalog = [(String, String, String)];
@@ -128,6 +127,10 @@ fn app_id(app: &Resident, catalog: &Catalog) -> Option<String> {
 fn running() -> HashSet<usize> {
     let mut matches = HashSet::new();
     unsafe {
+        let mut session = 0;
+        if ProcessIdToSessionId(std::process::id(), &mut session) == 0 {
+            return matches;
+        }
         let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
         if snap == INVALID_HANDLE_VALUE {
             return matches;
@@ -148,7 +151,10 @@ fn running() -> HashSet<usize> {
                 .iter()
                 .position(|r| r.files.contains(&exe.as_str()))
             {
-                matches.insert(i);
+                let mut other = 0;
+                if ProcessIdToSessionId(entry.th32ProcessID, &mut other) != 0 && other == session {
+                    matches.insert(i);
+                }
             }
             ok = Process32NextW(snap, &mut entry);
         }
@@ -163,10 +169,10 @@ struct Entry {
     name: String,
     app_id: Option<String>,
     resident: Option<usize>,
-    button: Option<(usize, i32)>,
+    native: bool,
 }
 
-fn button_entry(text: &[u16], catalog: &Catalog, toolbar: usize, index: i32) -> Option<Entry> {
+fn button_entry(text: &[u16], catalog: &Catalog) -> Option<Entry> {
     // Deliberately ignore any account, song, status or message after the
     // application prefix. Only allow canonical app labels in our result.
     let end = text
@@ -198,111 +204,49 @@ fn button_entry(text: &[u16], catalog: &Catalog, toolbar: usize, index: i32) -> 
             format!("known-{i}"),
         )
     } else {
-        let (id, label, _) = catalog
+        let mut matches = catalog
             .iter()
-            .find(|(_, name, _)| name.eq_ignore_ascii_case(prefix))?;
+            .filter(|(_, name, _)| name.eq_ignore_ascii_case(prefix));
+        let (id, label, _) = matches.next()?;
+        if matches.next().is_some() {
+            return None;
+        }
         (label.clone(), Some(id.clone()), id.clone())
     };
     Some(Entry {
-        id: format!("tray-{toolbar}-{index}-{tag}"),
+        id: format!("tray-{tag}"),
         name,
         app_id,
         resident,
-        button: Some((toolbar, index)),
+        native: true,
     })
-}
-
-fn toolbar(overflow: bool) -> Option<IAccessible> {
-    unsafe {
-        let root = FindWindowW(w!("Shell_TrayWnd"), null());
-        if root.is_null() {
-            return None;
-        }
-        let parent = if overflow {
-            FindWindowW(w!("NotifyIconOverflowWindow"), null())
-        } else {
-            let notify = FindWindowExW(root, null_mut(), w!("TrayNotifyWnd"), null());
-            if notify.is_null() {
-                return None;
-            }
-            FindWindowExW(notify, null_mut(), w!("SysPager"), null())
-        };
-        if parent.is_null() {
-            return None;
-        }
-        let bar = FindWindowExW(parent, null_mut(), w!("ToolbarWindow32"), null());
-        if bar.is_null() {
-            return None;
-        }
-        let mut shell_pid = 0;
-        let mut bar_pid = 0;
-        GetWindowThreadProcessId(root, &mut shell_pid);
-        GetWindowThreadProcessId(bar, &mut bar_pid);
-        if shell_pid == 0 || shell_pid != bar_pid {
-            return None;
-        }
-        let mut ptr = null_mut();
-        AccessibleObjectFromWindow(HWND(bar), OBJID_CLIENT as u32, &IAccessible::IID, &mut ptr)
-            .ok()?;
-        (!ptr.is_null()).then(|| IAccessible::from_raw(ptr))
-    }
 }
 
 const STALE: &str = "托盘项目已变化，请刷新后重试";
 const BUSY: &str = "Windows 通知区域暂时无响应";
-const TIMEOUT: Duration = Duration::from_millis(850);
+const TIMEOUT: Duration = Duration::from_millis(1600);
 
-fn scan(catalog: &Catalog, activate: Option<&Entry>, start: Instant) -> Result<Vec<Entry>, String> {
-    let _com = system::Apartment::new();
-    let mut items = Vec::new();
-    for overflow in [false, true] {
-        let Some(bar) = toolbar(overflow) else {
-            continue;
-        };
-        // Use the toolbar slot rather than persisting COM pointers across apartments.
-        let slot = usize::from(overflow);
-        let count = unsafe { bar.accChildCount() }.unwrap_or_default().min(128);
-        for i in 1..=count {
-            if start.elapsed() >= TIMEOUT {
-                return Err(BUSY.into());
-            }
-            if activate.is_some_and(|e| e.button != Some((slot, i))) {
-                continue;
-            }
-            let child = VARIANT::from(i);
-            let Ok(label) = (unsafe { bar.get_accName(&child) }) else {
-                continue;
-            };
-            let Some(entry) = button_entry(&label, catalog, slot, i) else {
-                continue;
-            };
-            if let Some(expected) = activate {
-                if *expected != entry || start.elapsed() >= TIMEOUT {
-                    return Err(STALE.into());
-                }
-                unsafe { bar.accDoDefaultAction(&child) }
-                    .map_err(|_| "此应用不支持托盘默认操作")?;
-                return Ok(Vec::new());
-            }
-            items.push(entry);
-        }
-    }
-    if activate.is_some() {
-        Err(STALE.into())
-    } else {
-        Ok(items)
-    }
+fn same_app(expected: &Entry, current: &Entry) -> bool {
+    expected.id == current.id
+        && expected.resident == current.resident
+        && expected.app_id == current.app_id
 }
 
 // Explorer's accessibility provider can block. Bound caller latency and
 // permit at most one outstanding worker, even if the provider hangs forever.
 fn native(
     catalog: Vec<(String, String, String)>,
-    activate: Option<Entry>,
+    activate: Option<(Entry, bool)>,
 ) -> Result<Vec<Entry>, String> {
     static BUSY_FLAG: AtomicBool = AtomicBool::new(false);
-    if BUSY_FLAG.swap(true, Ordering::AcqRel) {
-        return Err(BUSY.into());
+    // A foreground change can start an automatic refresh just before a
+    // user's click. Let that lookup finish; never block the desktop thread.
+    let queued = Instant::now();
+    while BUSY_FLAG.swap(true, Ordering::AcqRel) {
+        if activate.is_none() || queued.elapsed() >= Duration::from_millis(450) {
+            return Err(BUSY.into());
+        }
+        thread::sleep(Duration::from_millis(15));
     }
     struct Release;
     impl Drop for Release {
@@ -316,7 +260,11 @@ fn native(
     thread::Builder::new()
         .name("tray-accessibility".into())
         .spawn(move || {
-            let result = scan(&catalog, activate.as_ref(), start);
+            let result = buttons::scan(
+                &catalog,
+                activate.as_ref().map(|(entry, window)| (entry, *window)),
+                start,
+            );
             drop(guard);
             let _ = tx.send(result);
         })
@@ -326,31 +274,121 @@ fn native(
 
 static LAST: LazyLock<Mutex<HashMap<String, Entry>>> = LazyLock::new(Mutex::default);
 
+fn residents(mut entries: Vec<Entry>, catalog: &Catalog, active: &HashSet<usize>) -> Vec<Entry> {
+    for (i, app) in RESIDENTS.iter().enumerate() {
+        if !active.contains(&i) || entries.iter().any(|e| e.resident == Some(i)) {
+            continue;
+        }
+        let Some(id) = app_id(app, catalog) else {
+            continue;
+        };
+        if entries.iter().any(|e| e.app_id.as_ref() == Some(&id)) {
+            continue;
+        }
+        entries.push(Entry {
+            id: format!("tray-known-{i}"),
+            name: app.names[0].into(),
+            app_id: Some(id),
+            resident: Some(i),
+            native: false,
+        });
+    }
+    entries
+}
+
+fn activate(entry: Entry, preferred: Option<&str>) -> Result<Value, String> {
+    if let Some(id) = &entry.app_id {
+        if let Some(key) = system::tray_window(id, preferred) {
+            return system::handle("focus", &json!({"id":key.id()}));
+        }
+    }
+    let foreground = unsafe { GetForegroundWindow() };
+    let wants_window = entry.resident.is_some_and(|i| needs_window(&RESIDENTS[i]));
+    let invoked = if entry.native {
+        match native(system::tray_apps(), Some((entry.clone(), wants_window))) {
+            Ok(_) => true,
+            Err(err) if err == BUSY || entry.resident.is_none() => return Err(err),
+            Err(_) => false,
+        }
+    } else {
+        false
+    };
+    let Some(i) = entry.resident else {
+        return if invoked {
+            Ok(Value::Null)
+        } else {
+            Err(STALE.into())
+        };
+    };
+    let Some(id) = &entry.app_id else {
+        return if invoked {
+            Ok(Value::Null)
+        } else {
+            Err(STALE.into())
+        };
+    };
+    if invoked {
+        // MSAA may report success for a single click even when a messenger
+        // requires a double click. Don't relaunch arbitrary tray utilities.
+        if !wants_window {
+            return Ok(Value::Null);
+        }
+        for delay in [100, 180, 300] {
+            thread::sleep(Duration::from_millis(delay));
+            if let Some(key) = system::tray_window(id, preferred) {
+                return system::handle("focus", &json!({"id":key.id()}));
+            }
+            if unsafe { GetForegroundWindow() } != foreground {
+                return Ok(Value::Null);
+            }
+        }
+    }
+    // The only allowed fallback is the same unambiguous AppsFolder item,
+    // still matched to a known running program. Never execute tooltip text.
+    let fresh = system::tray_apps();
+    if !running().contains(&i) || app_id(&RESIDENTS[i], &fresh).as_ref() != Some(id) {
+        return Err(STALE.into());
+    }
+    if let Some(key) = system::tray_window(id, preferred) {
+        return system::handle("focus", &json!({"id":key.id()}));
+    }
+    system::handle("launch", &json!({"id":id}))
+}
+
+fn needs_window(app: &Resident) -> bool {
+    matches!(
+        app.files[0],
+        "qq.exe"
+            | "qqmusic.exe"
+            | "wechat.exe"
+            | "cloudmusic.exe"
+            | "wxwork.exe"
+            | "dingtalk.exe"
+            | "feishu.exe"
+            | "telegram.exe"
+            | "discord.exe"
+            | "chatgpt.exe"
+            | "todesk.exe"
+    )
+}
+
 pub fn handle(action: &str, data: &Value) -> Result<Value, String> {
-    let catalog = system::tray_apps();
     match action {
         "tray" => {
-            let mut entries = native(catalog.clone(), None).unwrap_or_default();
-            let active = running();
-            for (i, app) in RESIDENTS.iter().enumerate() {
-                if !active.contains(&i) || entries.iter().any(|e| e.resident == Some(i)) {
-                    continue;
+            let catalog = system::tray_apps();
+            let buttons = match native(catalog.clone(), None) {
+                Ok(list) => list,
+                Err(e) => {
+                    // A transient busy result must not erase the last verified
+                    // icons while a click is already being dispatched.
+                    if !LAST.lock().unwrap_or_else(|e| e.into_inner()).is_empty() {
+                        return Err(e);
+                    }
+                    Vec::new()
                 }
-                let Some(id) = app_id(app, &catalog) else {
-                    continue;
-                };
-                if entries.iter().any(|e| e.app_id.as_ref() == Some(&id)) {
-                    continue;
-                }
-                entries.push(Entry {
-                    id: format!("resident-{id}"),
-                    name: app.names[0].into(),
-                    app_id: Some(id),
-                    resident: Some(i),
-                    button: None,
-                });
-            }
-            let result=entries.iter().map(|e| json!({"id":e.id,"name":e.name,"appId":e.app_id,"icon":"","native":e.button.is_some()})).collect();
+            };
+            let entries = residents(buttons, &catalog, &running());
+            let result=entries.iter().map(|e|json!({"id":e.id,"name":e.name,"appId":e.app_id,"icon":"","native":e.native})).collect();
             *LAST.lock().unwrap_or_else(|e| e.into_inner()) =
                 entries.into_iter().map(|e| (e.id.clone(), e)).collect();
             Ok(Value::Array(result))
@@ -363,15 +401,14 @@ pub fn handle(action: &str, data: &Value) -> Result<Value, String> {
                 .get(id)
                 .cloned()
                 .ok_or(STALE)?;
-            if entry.button.is_some() {
-                native(catalog, Some(entry))?;
+            if data["nativeOnly"] == true {
+                if !entry.native {
+                    return Err(STALE.into());
+                }
+                native(system::tray_apps(), Some((entry, false)))?;
                 return Ok(Value::Null);
             }
-            let i = entry.resident.ok_or(STALE)?;
-            if !running().contains(&i) || app_id(&RESIDENTS[i], &catalog) != entry.app_id {
-                return Err(STALE.into());
-            }
-            system::handle("launch", &json!({"id":entry.app_id.ok_or(STALE)?}))
+            activate(entry, data["preferred"].as_str())
         }
         _ => Err("未知托盘操作".into()),
     }
@@ -382,9 +419,8 @@ mod tests {
     use super::*;
     #[test]
     fn only_known_labels_leave_the_worker() {
-        let parse = |s: &str| {
-            button_entry(&s.encode_utf16().collect::<Vec<_>>(), &[], 0, 1).map(|e| e.name)
-        };
+        let parse =
+            |s: &str| button_entry(&s.encode_utf16().collect::<Vec<_>>(), &[]).map(|e| e.name);
         assert_eq!(parse("QQ音乐 - 示例曲目"), Some("QQ音乐".to_owned()));
         assert_eq!(parse("微信：测试文字"), Some("微信".to_owned()));
         assert_eq!(parse("网易云音乐\n示例"), Some("网易云音乐".to_owned()));
@@ -394,5 +430,37 @@ mod tests {
     #[test]
     fn arbitrary_activation_rejected() {
         assert!(handle("tray.activate", &json!({"id":"not-an-entry"})).is_err());
+    }
+    #[test]
+    fn identity_survives_refresh_and_a_change_of_provider() {
+        let catalog = vec![("app-1".into(), "微信".into(), "weixin.exe".into())];
+        let parse =
+            |s: &str| button_entry(&s.encode_utf16().collect::<Vec<_>>(), &catalog).unwrap();
+        let native = parse("微信：状态");
+        let weixin = parse("WeChat - status");
+        assert!(same_app(&native, &weixin));
+        assert!(!same_app(&native, &parse("QQ")));
+        let matches = HashSet::from([native.resident.unwrap()]);
+        let process = residents(Vec::new(), &catalog, &matches);
+        assert_eq!(process.len(), 1);
+        assert!(same_app(&process[0], &native) && !process[0].native);
+        assert_eq!(residents(vec![native], &catalog, &matches).len(), 1);
+    }
+
+    #[test]
+    fn ambiguous_shortcuts_are_not_activated() {
+        let catalog = vec![
+            ("app-a".into(), "QQ".into(), "qq.exe".into()),
+            ("app-b".into(), "QQ".into(), "qq.exe".into()),
+        ];
+        let qq = button_entry(&"QQ".encode_utf16().collect::<Vec<_>>(), &catalog).unwrap();
+        assert!(qq.app_id.is_none());
+        assert!(residents(Vec::new(), &catalog, &HashSet::from([qq.resident.unwrap()])).is_empty());
+        assert!(needs_window(&RESIDENTS[qq.resident.unwrap()]));
+        let sync = RESIDENTS
+            .iter()
+            .find(|e| e.files.contains(&"onedrive.exe"))
+            .unwrap();
+        assert!(!needs_window(sync));
     }
 }

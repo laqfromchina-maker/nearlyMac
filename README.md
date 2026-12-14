@@ -17,12 +17,16 @@ nearlyMac 把常用的窗口、文件和系统控制集中到桌面、访达、�
 | 调整桌面 | 四组原创明暗配对壁纸、液态玻璃强度、图标、指针和小组件 |
 | 使用内置工具 | 备忘录、文本编辑、日历、活动监视器、地图、天气和终端 |
 | 管理 Windows 应用 | 基于 WinGet 的 App Store，显示安装来源和记录 |
+| 叠加调节屏幕亮度 | 控制中心和[显示器设置](docs/previews/ui-dual-light.png)同时显示硬件、软件两条滑块。硬件不可用时，软件调光仍可使用 |
+| 打开常驻应用 | 点击菜单栏中的托盘图标或“…”列表项目，右键可选择其他可用的打开方式 |
+
+**0.3.5 的正式桌面**默认在悬浮程序坞启用期间隐藏 Windows 任务栏，并暂停 Windows 的窗口和客户端动画，减少两套动画重叠。切换至 Windows 或退出后恢复。两项开关位于 **系统设置 → 桌面与程序坞**。旧版设置首次迁移时会启用临时隐藏。窗口预览和全屏预览都保留原有 Windows 设置。
 
 nearlyMac 是独立开发的桌面美化项目，与 Apple、Microsoft 或 OpenAI 没有官方隶属关系。底层仍为 Windows，Explorer 保持运行。实验性的 Mac 应用兼容功能仅支持部分程序。
 
 ## 从源码开始
 
-当前公开源码版本为 **0.3.4**，目标平台为 Windows 10 1809 及以上版本和 Windows 11 的 x64 电脑。请在 Windows 上使用 [Rust stable MSVC](https://rustup.rs/)、Visual Studio C++ 构建工具、Windows SDK 和 CMake。运行桌面需要 [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)。安装 Node.js 后，构建脚本还会执行前端测试。
+当前公开源码版本为 **0.3.5**，目标平台为 Windows 10 1809 及以上版本和 Windows 11 的 x64 电脑。请在 Windows 上使用 [Rust stable MSVC](https://rustup.rs/)、Visual Studio C++ 构建工具、Windows SDK 和 CMake。运行桌面需要 [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)。安装 Node.js 后，构建脚本还会执行前端测试。
 
 ```powershell
 git clone https://github.com/laqfromchina-maker/nearlyMac.git

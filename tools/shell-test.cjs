@@ -75,6 +75,23 @@ env.receive({notice:null});
 assert.equal(messages.at(-1).noticeRect,null);
 env.document.onclick({target:{closest:()=>({dataset:{s:'network'}})}});
 assert.deepEqual(messages.at(-1),{action:'status',id:'network'});
+env.document.oncontextmenu({target:{closest:()=>({dataset:{tray:'tray-known-4'}})},clientX:920,preventDefault(){}});
+assert.deepEqual(messages.at(-1),{action:'trayOptions',id:'tray-known-4',x:920});
+
+const prefScript=ui('common.js').split('const defaults = ')[1].split('let statusInfo')[0];
+const profile={wall:'islands',revision:3,hideTaskbar:false,followMotion:true};
+const context={
+  wallpaperNames:{islands:'test'},guangyuNames:{},matchMedia:()=>({matches:false}),
+  localStorage:{getItem:()=>JSON.stringify(profile),setItem:(_,s)=>Object.assign(profile,JSON.parse(s))},
+};
+vm.runInNewContext('const defaults = '+prefScript+
+  'motionBeforePause=motionPreference.matches;motionPreference.matches=true;this.paused=reducedMotion();'+
+  'motionBeforePause=undefined;this.resumed=reducedMotion()',context);
+assert(profile.pauseAnimations&&profile.hideTaskbar&&profile.followMotion);
+assert(!context.paused&&context.resumed,'our own Windows animation change must not suppress the Dock');
+profile.hideTaskbar=profile.pauseAnimations=false;
+vm.runInNewContext('const defaults = '+prefScript+'this.loaded=prefs',{...context});
+assert(!profile.pauseAnimations&&!profile.hideTaskbar,'explicit opt out after upgrade');
 
 // Restore, resize and Dock reflow may happen after a drag. None should raise
 // an ordinary window back to the old Dock limit or hide the title bar.

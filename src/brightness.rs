@@ -3,7 +3,9 @@
 use serde_json::{json, Value};
 use std::{
     ptr::{null, null_mut},
-    sync::Mutex,
+    sync::{mpsc, Mutex, TryLockError},
+    thread,
+    time::{Duration, Instant},
 };
 use windows::{
     core::{w, BSTR, PCWSTR},
@@ -106,24 +108,43 @@ fn ddc_read(handle: HANDLE) -> Option<(Range, u32)> {
     Some((range, current))
 }
 
-fn ddc_control(handle: HANDLE, desired: Option<u32>) -> Option<u32> {
+// Some monitors return their previous brightness immediately after accepting
+// a change. Retry only a missing or stale sample, not a rounded new value.
+fn settled(
+    before: u32,
+    target: u32,
+    mut sample: impl FnMut() -> Option<u32>,
+    mut wait: impl FnMut(),
+) -> u32 {
+    let first = sample();
+    if let Some(value) = first.filter(|&v| v != before) {
+        return value;
+    }
+    wait();
+    sample().or(first).unwrap_or(target)
+}
+
+fn ddc_control(handle: HANDLE, desired: Option<u32>, deadline: Instant) -> Option<u32> {
     let (range, current) = ddc_read(handle)?;
     let Some(level) = desired else {
         return range.percent(current);
     };
     let raw = range.raw(level);
     if current != raw {
-        if unsafe { SetMonitorBrightness(handle, raw) } == 0 {
+        if Instant::now() >= deadline || unsafe { SetMonitorBrightness(handle, raw) } == 0 {
             return None;
         }
-        if let Some((updated, value)) = ddc_read(handle) {
-            return updated.percent(value);
-        }
+        return Some(settled(
+            range.percent(current)?,
+            range.percent(raw)?,
+            || ddc_read(handle).and_then(|(r, value)| r.percent(value)),
+            || thread::sleep(Duration::from_millis(100)),
+        ));
     }
     range.percent(raw)
 }
 
-fn external(desired: Option<u32>, report: &mut Report) {
+fn external(desired: Option<u32>, report: &mut Report, deadline: Instant) {
     unsafe extern "system" fn collect(h: HMONITOR, _: HDC, _: *mut RECT, data: isize) -> i32 {
         (*(data as *mut Vec<HMONITOR>)).push(h);
         1
@@ -144,7 +165,7 @@ fn external(desired: Option<u32>, report: &mut Report) {
         };
         report.detected += list.0.len();
         for monitor in &list.0 {
-            if let Some(level) = ddc_control(monitor.hPhysicalMonitor, desired) {
+            if let Some(level) = ddc_control(monitor.hPhysicalMonitor, desired, deadline) {
                 report.ddc += 1;
                 report.sum += u64::from(level);
             }
@@ -235,7 +256,12 @@ fn panels(service: &IWbemServices) -> Vec<(BSTR, u32)> {
     .collect()
 }
 
-fn wmi_set(service: &IWbemServices, method: &IWbemClassObject, level: u32) -> Option<()> {
+fn wmi_set(
+    service: &IWbemServices,
+    method: &IWbemClassObject,
+    level: u32,
+    deadline: Instant,
+) -> Option<()> {
     let path = BSTR::try_from(&property(method, w!("__RELPATH"))?).ok()?;
     let mut class = None;
     let mut signature = None;
@@ -259,6 +285,9 @@ fn wmi_set(service: &IWbemServices, method: &IWbemClassObject, level: u32) -> Op
         input
             .Put(w!("Brightness"), 0, &VARIANT::from(level as u8), 0)
             .ok()?;
+        if Instant::now() >= deadline {
+            return None;
+        }
         service
             .ExecMethod(
                 &path,
@@ -275,7 +304,7 @@ fn wmi_set(service: &IWbemServices, method: &IWbemClassObject, level: u32) -> Op
     (status == 0).then_some(())
 }
 
-fn internal(desired: Option<u32>, report: &mut Report) {
+fn internal(desired: Option<u32>, report: &mut Report, deadline: Instant) {
     let _apartment = crate::system::Apartment::new();
     let Ok(service) = connect() else {
         return;
@@ -299,35 +328,69 @@ fn internal(desired: Option<u32>, report: &mut Report) {
             let Some(method) = methods.iter().find(|m| instance(m).as_ref() == Some(&name)) else {
                 continue;
             };
-            if wmi_set(&service, method, level).is_none() {
+            if wmi_set(&service, method, level, deadline).is_none() {
                 continue;
             }
-            actual = panels(&service)
-                .into_iter()
-                .find(|(id, _)| id == &name)
-                .map(|(_, n)| n)
-                .unwrap_or(level);
+            actual = settled(
+                current,
+                level,
+                || {
+                    panels(&service)
+                        .into_iter()
+                        .find(|(id, _)| id == &name)
+                        .map(|(_, n)| n)
+                },
+                || thread::sleep(Duration::from_millis(120)),
+            );
         }
         report.wmi += 1;
         report.sum += u64::from(actual);
     }
 }
 
-pub fn handle(action: &str, data: &Value) -> Result<Value, String> {
-    let desired = request(action, data)?;
-    let _guard = HARDWARE.lock().unwrap_or_else(|e| e.into_inner());
+fn hardware(desired: Option<u32>, deadline: Instant) -> Result<Value, String> {
+    // Never enqueue stale writes behind a stuck monitor driver.
+    let _guard = match HARDWARE.try_lock() {
+        Ok(guard) => guard,
+        Err(TryLockError::Poisoned(lock)) => lock.into_inner(),
+        Err(TryLockError::WouldBlock) => return Err("显示器仍在响应，请稍后重新检测".into()),
+    };
     let mut report = Report::default();
-    external(desired, &mut report);
+    external(desired, &mut report, deadline);
     // If every physical monitor already accepted DDC/CI, avoid a second write.
-    if report.ddc == 0 || report.ddc < report.detected {
-        internal(desired, &mut report);
+    if Instant::now() < deadline && (report.ddc == 0 || report.ddc < report.detected) {
+        internal(desired, &mut report, deadline);
     }
     report.json()
+}
+
+pub fn handle(action: &str, data: &Value) -> Result<Value, String> {
+    let desired = request(action, data)?;
+    let timeout = Duration::from_secs(7);
+    let deadline = Instant::now() + timeout;
+    let (tx, rx) = mpsc::sync_channel(1);
+    thread::Builder::new()
+        .name("monitor-brightness".into())
+        .spawn(move || {
+            let _ = tx.send(hardware(desired, deadline));
+        })
+        .map_err(|_| "无法启动硬件调光")?;
+    rx.recv_timeout(timeout)
+        .map_err(|_| "显示器响应超时，可继续使用软件调光".to_string())?
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn monitor_readback_accepts_quantization_and_retries_stale_values() {
+        let mut samples = [Some(30), Some(51)].into_iter().flatten();
+        assert_eq!(settled(30, 50, || samples.next(), || {}), 51);
+        assert_eq!(settled(30, 50, || Some(48), || panic!()), 48);
+        assert_eq!(settled(30, 50, || None, || {}), 50);
+        assert_eq!(settled(30, 50, || Some(30), || {}), 30);
+    }
 
     #[test]
     fn only_a_valid_explicit_set_can_write() {

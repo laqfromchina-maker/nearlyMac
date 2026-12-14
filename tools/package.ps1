@@ -11,7 +11,7 @@ if (-not $version) { throw 'No package version' }
 $runtime='scion-0.2.0-windows-x64.zip'
 $pin='8e74fce35e3a76f7f9c9d8cec28cbc72e6c99333478806dfde55d14b95fb6039'
 $docNames='README.md','LICENSE','THIRD_PARTY_NOTICES.txt','docs/Verification.md','docs/Wallpapers.md','docs/内置应用.md','docs/使用指南.md','docs/安装版.md','docs/应用管理.md','docs/验证记录.md'
-$previews='motion-sample','ui-desktop','ui-wallpapers','ui-display','ui-glass','ui-history','ui-installed','ui-notifications','ui-receipt','ui-selfcheck','ui-stage','ui-store'
+$previews='motion-sample','ui-desktop','ui-wallpapers','ui-display','ui-dual-light','ui-glass','ui-history','ui-installed','ui-notifications','ui-receipt','ui-selfcheck','ui-stage','ui-store'
 foreach ($name in $previews) { $docNames += "docs/previews/$name.png" }
 
 # Do not include target, test logs, machine-specific build configuration, profiles or DMGs.
