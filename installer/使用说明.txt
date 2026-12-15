@@ -39,7 +39,7 @@ nearlyMac {version}  |  Windows 10 / 11 x64
 安装包里的组件
 
   Microsoft Edge WebView2 是桌面所需的运行时，安装器在需要时本地补装。
-  App Store 使用 Windows 应用安装程序中的 WinGet。安装器提供可选的离线补装。
+  App Store 使用 Windows 应用安装程序中的 WinGet。{winget}
   若系统策略限制应用包，或 WinGet 别名已关闭，商店可能不可用。
   可检查 Windows 的“应用执行别名”，或从 Microsoft Store 更新“应用安装程序”。
   商店安装的是 Windows 软件。下载应用、在线地图和天气等仍需联网。
@@ -64,5 +64,5 @@ nearlyMac {version}  |  Windows 10 / 11 x64
   若提示正在运行，请先完全退出 nearlyMac 与其随附的终端。
   重新运行同版本安装包可修复损坏或缺失的程序文件。
   在安装包所在文件夹打开 PowerShell，运行以下命令可在临时目录记录安装日志。
-  .\nearlyMac-{version}-Setup-x64.exe /LOG="$env:TEMP\nearlyMac-setup.log"
+  .\{setup} /LOG="$env:TEMP\nearlyMac-setup.log"
   日志可能含本机路径。如需分享，请先检查个人信息。

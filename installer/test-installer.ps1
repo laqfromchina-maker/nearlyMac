@@ -3,15 +3,19 @@
 # Never touch an existing installation or enable startup. The uninstaller removes
 # its temporary registration. Leave the isolated logs and sentinel for inspection.
 [CmdletBinding()]
-param([string]$SetupPath)
+param([string]$SetupPath, [switch]$PublicRelease)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = [IO.Path]::GetFullPath("$PSScriptRoot\..")
 $version = [regex]::Match([IO.File]::ReadAllText("$root\Cargo.toml"), '(?m)^version\s*=\s*"(\d+\.\d+\.\d+)"').Groups[1].Value
 $work = "$root\target\installer"
-$stage = [IO.File]::ReadAllText("$work\last-stage.txt")
+$flavor = if ($PublicRelease) { '-public' } else { '' }
+$stage = [IO.File]::ReadAllText("$work\last-stage$flavor.txt")
 $expected = [IO.File]::ReadAllLines("$stage\contents.txt")
-if (!$SetupPath) { $SetupPath = "$root\nearlyMac-$version-Setup-x64.exe" }
+if (!$SetupPath) {
+    $prefix = if ($PublicRelease) { 'nearlyMac-v' } else { 'nearlyMac-' }
+    $SetupPath = "$root\$prefix$version-Setup-x64.exe"
+}
 $setup = Get-Item -LiteralPath $SetupPath
 $minBytes = (Get-ChildItem -LiteralPath "$stage\temp" -File | Measure-Object Length -Sum).Sum +
     (Get-Item -LiteralPath "$stage\app\scion-0.2.0-windows-x64.zip").Length
@@ -53,8 +57,12 @@ function Invoke-SetupStep([string]$Label) {
     $p = Start-Process -FilePath $setup.FullName -ArgumentList $arguments -WindowStyle Hidden -Wait -PassThru
     if ($p.ExitCode -ne 0) { throw "Setup failed $($p.ExitCode) - see $log" }
     $events = Get-Content -LiteralPath $log -Raw
-    foreach ($event in 'WebView2 already present','WinGet already present or optional registration not selected','nearlyMac dependency check returned 0') {
+    $expectedStore = if ($PublicRelease) { 'Public release uses system WinGet' } else { 'WinGet already present or optional registration not selected' }
+    foreach ($event in 'WebView2 already present',$expectedStore,'nearlyMac dependency check returned 0') {
         if (!$events.Contains($event)) { throw "Missing $event in $log" }
+    }
+    if ($PublicRelease -and $events.Contains('WinGet Appx registration returned')) {
+        throw 'Unexpected App Installer deployment in public setup.'
     }
     if ((Get-ItemPropertyValue -LiteralPath $uninstallKey -Name InstallLocation).TrimEnd('\') -ne $dest) {
         throw 'Unexpected install location in uninstall registration'

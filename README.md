@@ -1,8 +1,12 @@
-# nearlyMac
+# nearlyMac [v0.3.5](https://github.com/laqfromchina-maker/nearlyMac/releases/tag/v0.3.5)
 
 **用 Rust 为 Windows 10 / 11 打造的 macOS 风格桌面。由 GPT-6.3 Astra 辅助开发。**
 
 nearlyMac 把常用的窗口、文件和系统控制集中到桌面、访达、悬浮程序坞和顶部菜单栏。原来的 Windows 应用可以继续使用。你可以从一个普通窗口开始体验，退出后回到熟悉的 Windows 桌面。
+
+**下载 Windows x64 版**　[安装包 EXE](https://github.com/laqfromchina-maker/nearlyMac/releases/download/v0.3.5/nearlyMac-v0.3.5-Setup-x64.exe) · [便携版 ZIP](https://github.com/laqfromchina-maker/nearlyMac/releases/download/v0.3.5/nearlyMac-v0.3.5-portable.zip) · [SHA-256 校验值](https://github.com/laqfromchina-maker/nearlyMac/releases/download/v0.3.5/SHA256SUMS.txt) · [全部版本](https://github.com/laqfromchina-maker/nearlyMac/releases)
+
+首次使用建议下载安装包，完成后选择“窗口预览”。便携版需要本机已有 WebView2，解压后运行 `.\nearlyMac.exe --windowed` 即可预览。两个版本的 App Store 都使用系统中的 WinGet。程序尚未签名，运行前请核对下载来源和[文件校验值](docs/安装版.md)。
 
 ![nearlyMac 桌面，使用潮汐群岛壁纸，左上角为时钟和日历，下方为悬浮程序坞](docs/previews/ui-desktop.png)
 
@@ -62,7 +66,7 @@ Set-Location nearlyMac
 - **文件**　桌面、下载、文档、音乐等位于 Windows“文档”下的 `nearlyMacfile`。可直接使用 Windows 文件资源管理器访问。要备份配置和本地资料，请在 **系统设置 → 关于本机** 中选择 **打开应用资料文件夹**。
 - **应用**　App Store 调用 WinGet 安装真实的 Windows 软件。Mac 应用资料库可以检查 DMG，并通过可选的 Scion 在受限环境中尝试运行部分应用。导入和执行需要分别操作，兼容性见[已知限制](docs/应用管理.md)。
 - **在线服务**　地图、天气和应用下载等功能需要联网。Git 仓库不包含个人数据、用户令牌、第三方安装包或 Apple 原生壁纸。
-- **安装包**　在具备上述构建环境、PowerShell 7.2+ 和 64 位 7-Zip 的电脑上运行 `.\installer\build-installer.ps1`。脚本从固定上游获取组件，核验散列和适用的发布者签名，生成单文件安装程序。详见[安装版说明](docs/安装版.md)。
+- **安装包**　在具备上述构建环境、PowerShell 7.2+ 和 64 位 7-Zip 的电脑上运行 `.\installer\build-installer.ps1 -PublicRelease`。脚本从固定上游获取组件，核验散列和适用的发布者签名，生成单文件安装程序。详见[安装版说明](docs/安装版.md)。
 
 ## 仓库结构
 

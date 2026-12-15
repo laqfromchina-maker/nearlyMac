@@ -1,7 +1,7 @@
 #requires -Version 7.2
 # Build the per-user, offline, x64 installer. Never read a live desktop profile.
 [CmdletBinding()]
-param([switch]$Offline, [switch]$SkipBuild, [switch]$StageOnly)
+param([switch]$Offline, [switch]$SkipBuild, [switch]$StageOnly, [switch]$PublicRelease)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -ne 'X64') {
@@ -11,6 +11,8 @@ $root = [IO.Path]::GetFullPath("$PSScriptRoot\..")
 $version = [regex]::Match([IO.File]::ReadAllText("$root\Cargo.toml"), '(?m)^version\s*=\s*"(\d+\.\d+\.\d+)"').Groups[1].Value
 if (!$version) { throw 'No project version' }
 $work = "$root\target\installer"
+$flavor = if ($PublicRelease) { '-public' } else { '' }
+$filename = if ($PublicRelease) { "nearlyMac-v$version-Setup-x64" } else { "nearlyMac-$version-Setup-x64" }
 $cache = "$work\cache"
 $stage = "$work\build-$([guid]::NewGuid().ToString('N').Substring(0,10))"
 $private = "$stage\app"
@@ -69,7 +71,10 @@ if (!$SkipBuild) {
 $app = Get-Item -LiteralPath "$work\app\nearlyMac.exe"
 if ($app.VersionInfo.ProductVersion -ne $version) { throw 'Rebuild the application first.' }
 $assets = @{}
-foreach ($key in $pins.Keys | Sort-Object) { $assets[$key] = Get-PinnedAsset $pins[$key] }
+foreach ($key in $pins.Keys | Sort-Object) {
+    if ($PublicRelease -and $key -in 'AppInstaller','Frameworks') { continue }
+    $assets[$key] = Get-PinnedAsset $pins[$key]
+}
 if (!(Test-Path -LiteralPath $compiler)) {
     $argsInno = '/PORTABLE=1 /CURRENTUSER /NOICONS /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR="' + "$work\Inno7" + '"'
     $p = Start-Process -FilePath $assets.Compiler -ArgumentList $argsInno -WindowStyle Hidden -Wait -PassThru
@@ -79,17 +84,20 @@ Assert-Digest $compiler 'E0F9F1DC32032650C6629F6DEE41EB6D20BA140E4E3C07C25D8A24F
 Assert-Signer $compiler 'Pyrsys B.V.'
 Assert-Digest "$work\Inno7\Languages\ChineseSimplified.isl" 'E0B0B350E2245F3C5E65586DFE43D574F6E7F06F2261149ABA284954B3FC9A8D'
 
-# Exactly the three signed x64 frameworks required by this App Installer build.
-$frameworks = [IO.Compression.ZipFile]::OpenRead($assets.Frameworks)
-try {
-    foreach ($name in $pins.Frameworks.X64.Keys) {
-        $path = "$stage\temp\$name"
-        [IO.Compression.ZipFileExtensions]::ExtractToFile($frameworks.GetEntry("x64/$name"), $path)
-        Assert-Digest $path $pins.Frameworks.X64[$name]
-        Assert-Signer $path 'Microsoft Corporation'
-    }
-} finally { $frameworks.Dispose() }
-Copy-Item -LiteralPath $assets.WebView,$assets.AppInstaller -Destination "$stage\temp"
+Copy-Item -LiteralPath $assets.WebView -Destination "$stage\temp"
+if (!$PublicRelease) {
+    # The optional offline bundle includes App Installer and three x64 frameworks.
+    $frameworks = [IO.Compression.ZipFile]::OpenRead($assets.Frameworks)
+    try {
+        foreach ($name in $pins.Frameworks.X64.Keys) {
+            $path = "$stage\temp\$name"
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($frameworks.GetEntry("x64/$name"), $path)
+            Assert-Digest $path $pins.Frameworks.X64[$name]
+            Assert-Signer $path 'Microsoft Corporation'
+        }
+    } finally { $frameworks.Dispose() }
+    Copy-Item -LiteralPath $assets.AppInstaller -Destination "$stage\temp"
+}
 Copy-Item -LiteralPath $app.FullName,$assets.Scion -Destination $private
 Copy-Item -LiteralPath "$root\LICENSE","$root\THIRD_PARTY_NOTICES.txt" -Destination $private
 $archiver = "$private\runtimes\7-Zip"
@@ -106,6 +114,8 @@ if ((& $pwsh7 -NoLogo -NoProfile -NonInteractive -Command '$PSVersionTable.PSVer
 $check = Start-Process -FilePath "$private\nearlyMac.exe" -ArgumentList '--check-dependencies' -WindowStyle Hidden -PassThru -Wait
 if ($check.ExitCode -notin 0,1,16,17) { throw "Private runtime self-check failed $($check.ExitCode)" }
 $readme = [IO.File]::ReadAllText("$PSScriptRoot\使用说明.txt").Replace('{version}', $version) -replace '\r?\n',"`r`n"
+$winGetNote = if ($PublicRelease) { '公开安装包使用系统已有的 WinGet。' } else { '安装器提供可选的离线补装。' }
+$readme = $readme.Replace('{winget}', $winGetNote).Replace('{setup}', "$filename.exe")
 [IO.File]::WriteAllText("$private\使用说明.txt", $readme, [Text.UTF8Encoding]::new($true))
 & "$PSScriptRoot\wizard-art.ps1" -OutputDirectory $stage
 $manifest = foreach ($dir in 'temp','app') {
@@ -116,15 +126,16 @@ $manifest = foreach ($dir in 'temp','app') {
     }
 }
 [IO.File]::WriteAllLines("$stage\contents.txt", [string[]]$manifest)
-[IO.File]::WriteAllText("$work\last-stage.txt", $stage)
+[IO.File]::WriteAllText("$work\last-stage$flavor.txt", $stage)
 Write-Host "Staged $($manifest.Count) private and prerequisite files in $stage"
 if ($StageOnly) { return }
-$filename = "nearlyMac-$version-Setup-x64"
-& $compiler '--quiet' '--no-ide-signtools' "--define=Root=$root" "--define=Stage=$stage" "--define=Version=$version" `
+$defines = @()
+if ($PublicRelease) { $defines += '--define=PublicRelease=1' }
+& $compiler '--quiet' '--no-ide-signtools' @defines "--define=Root=$root" "--define=Stage=$stage" "--define=Version=$version" `
     "--output-dir=$stage\out" "--output-filename=$filename" "$PSScriptRoot\setup.iss"
 if ($LASTEXITCODE -ne 0) { throw 'Failed to compile installer' }
 $built = Get-Item -LiteralPath "$stage\out\$filename.exe"
-# These five prerequisites and the Scion archive are stored uncompressed.
+# Prerequisites and the Scion archive are stored uncompressed.
 $minBytes = (Get-ChildItem -LiteralPath "$stage\temp" -File | Measure-Object Length -Sum).Sum +
     (Get-Item -LiteralPath $assets.Scion).Length
 if ($built.Length -le $minBytes -or $built.VersionInfo.ProductVersion -notlike "$version*") {

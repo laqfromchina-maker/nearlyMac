@@ -53,7 +53,11 @@ Name: "zhcn"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 WelcomeLabel1=欢迎安装 [name]
 WelcomeLabel2=在 Windows 上使用全新的桌面、程序坞和内置应用。%n%n安装向导只为当前用户安装程序。安装包已包含所需组件，缺少 WebView2 时会自动补装。%n%n安装完成后可先在窗口里预览。首次正常启动时默认开启登录自启，可在 nearlyMac 的系统设置中关闭。
 SelectTasksDesc=选择快捷方式和可选组件
+#ifdef PublicRelease
+SelectTasksLabel2=终端和 Mac 应用资料库所需组件随程序安装。App Store 使用系统已有的 WinGet。
+#else
 SelectTasksLabel2=终端和 Mac 应用资料库所需的组件随程序安装，不更改系统 PATH。
+#endif
 FinishedHeadingLabel=[name] 已安装
 FinishedLabel=从开始菜单打开 nearlyMac 即可进入桌面。也可以先在窗口中预览，不接管登录项或全局快捷键。%n%n退出时，打开启动台并点击右上角的“退出美化层”。
 SetupAppRunningError=请先在启动台中点击“退出美化层”，关闭预览和随附终端，再点击“确定”继续安装。
@@ -62,15 +66,19 @@ ConfirmUninstall=要从这台电脑移除 %1 吗？%n%n个人文件、偏好设�
 
 [Tasks]
 Name: "desktopicon"; Description: "在桌面创建 nearlyMac 快捷方式"; GroupDescription: "快捷方式"; Check: OfferDesktopIcon
+#ifndef PublicRelease
 Name: "winget"; Description: "为当前用户补装微软应用安装程序和所需框架"; GroupDescription: "App Store 需要 WinGet"; Check: OfferWinGet; Flags: unchecked
+#endif
 
 [Files]
 ; Keep each redistributable individually extractable. Do not retain copies in {app}.
 Source: "{#Stage}\temp\{#WebSetup}"; Flags: dontcopy nocompression
+#ifndef PublicRelease
 Source: "{#Stage}\temp\{#StoreSetup}"; Flags: dontcopy nocompression
 Source: "{#Stage}\temp\{#Vc}"; Flags: dontcopy nocompression
 Source: "{#Stage}\temp\{#VcDesktop}"; Flags: dontcopy nocompression
 Source: "{#Stage}\temp\{#WinRuntime}"; Flags: dontcopy nocompression
+#endif
 Source: "{#Stage}\app\scion-0.2.0-windows-x64.zip"; DestDir: "{app}"; Flags: ignoreversion nocompression
 Source: "{#Stage}\app\nearlyMac.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Stage}\app\使用说明.txt"; DestDir: "{app}"; Flags: ignoreversion
@@ -117,10 +125,12 @@ begin
   Result := HasWebViewAt(HKLM32) or HasWebViewAt(HKCU);
 end;
 
+#ifndef PublicRelease
 function OfferWinGet: Boolean;
 begin
   Result := not FileExists(ExpandConstant('{localappdata}\Microsoft\WindowsApps\winget.exe'));
 end;
+#endif
 
 function OfferDesktopIcon: Boolean;
 begin
@@ -170,6 +180,7 @@ begin
               '返回码 ' + IntToStr(Code);
 end;
 
+#ifndef PublicRelease
 function InstallWinGet: Boolean;
 var
   Code: Integer;
@@ -209,6 +220,7 @@ begin
   Log('WinGet Appx registration returned ' + IntToStr(Code));
   Result := Started and (Code = 0);
 end;
+#endif
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
@@ -218,10 +230,14 @@ begin
     try
       Result := PrepareWebView;
       if Result <> '' then Exit;
+#ifdef PublicRelease
+      Log('Public release uses system WinGet. No packages changed.');
+#else
       if WizardIsTaskSelected('winget') and OfferWinGet then
         StoreWarning := not InstallWinGet
       else
         Log('WinGet already present or optional registration not selected. No packages changed.');
+#endif
       Progress.SetProgress(5, 5);
     except
       Result := GetExceptionMessage;

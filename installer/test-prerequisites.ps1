@@ -2,18 +2,30 @@
 # Exercise the exact temporary payload, Inno hash checks and WinGet argument
 # construction without installing, registering or removing any shared packages.
 [CmdletBinding()]
-param()
+param([switch]$PublicRelease)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = [IO.Path]::GetFullPath("$PSScriptRoot\..")
 $work = "$root\target\installer"
-$stage = [IO.File]::ReadAllText("$work\last-stage.txt")
+$flavor = if ($PublicRelease) { '-public' } else { '' }
+$stage = [IO.File]::ReadAllText("$work\last-stage$flavor.txt")
 $check = "$stage\prereq-test"
 [void][IO.Directory]::CreateDirectory($check)
 $src = [IO.File]::ReadAllText("$PSScriptRoot\setup.iss").Replace("`r`n","`n")
 $defines = $src.Substring(0,$src.IndexOf('[Setup]'))
 $files = [regex]::Matches($src,'(?m)^Source: .+Flags: dontcopy nocompression$')
 if ($files.Count -ne 5) { throw 'Expected five redistributables' }
+$success = 'PASS: five extracted'
+if ($PublicRelease) {
+    $payload = @(Get-ChildItem -LiteralPath "$stage\temp" -File -Recurse)
+    if ($payload.Count -ne 1 -or $payload[0].Name -ne 'MicrosoftEdgeWebView2RuntimeInstallerX64.exe') {
+        throw 'Public setup must stage only the WebView2 prerequisite.'
+    }
+    $files = @($files | Where-Object { $_.Value.Contains('{#WebSetup}') })
+    if ($files.Count -ne 1) { throw 'Missing public WebView2 component.' }
+    $defines += "#define PublicRelease 1`n"
+    $success = 'PASS: public setup'
+}
 $code = $src.Substring($src.IndexOf('procedure ExtractVerified'))
 $code = $code.Substring(0,$code.IndexOf('function PrepareToInstall'))
 # Replace the two state-changing calls in the temporary test compiler input.
@@ -105,9 +117,13 @@ begin
     if PrepareWebView <> '' then Exit;
     if PrepareWebView <> '' then Exit;
     if WebCalls <> 1 then Exit;
+#ifdef PublicRelease
+    Log('PASS: public setup verified WebView2 installation and skip without App Installer.');
+#else
     Result := 'Failed to verify WinGet';
     if not InstallWinGet or (Scenarios <> 4) then Exit;
     Log('PASS: five extracted and verified packages, WebView2 skip and four Appx scenarios.');
+#endif
     Result := '';
   finally
     Progress.Hide;
@@ -120,6 +136,6 @@ if ($LASTEXITCODE -ne 0) { throw 'Unable to compile test harness' }
 $log = "$check\dry.log"
 $p = Start-Process -FilePath "$check\Check.exe" -WindowStyle Hidden -Wait -PassThru -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /LOG=`"$log`""
 Get-Content -LiteralPath $log | Select-String 'scenario |PASS:|setup returned'
-if ($p.ExitCode -ne 0 -or !([IO.File]::ReadAllText($log).Contains('PASS: five extracted'))) {
+if ($p.ExitCode -ne 0 -or !([IO.File]::ReadAllText($log).Contains($success))) {
     throw "Prerequisite test failed. See $log"
 }
