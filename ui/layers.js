@@ -86,8 +86,14 @@ const WindowLayers=(()=>{
     raisePane=null;showDesktop=false;retiring='';resized=false;
     const action=state.raise||state.peek||state.retire||state.resize;
     if(!action&&signature===previous)return;
-    previous=signature;
     window.ipc.postMessage(action?JSON.stringify([0,'layers',state]):signature);
+    previous=signature;
+  }
+  function settled(){
+    // Force a clean final rectangle after an interrupted animation. Its
+    // last polygon may be the only part of this window visible to Windows.
+    previous='';
+    sync();
   }
   function raise(root){
     if(!enabled())return;
@@ -133,5 +139,5 @@ const WindowLayers=(()=>{
     if(topPane)raise(topPane);
     else sync();
   }
-  return {start,sync,raise,peek,retire,activateBrowser};
+  return {start,sync,settled,raise,peek,retire,activateBrowser};
 })();

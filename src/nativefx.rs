@@ -29,6 +29,10 @@ thread_local! {static NOTIFIER:RefCell<Option<EventProxy>>=const{RefCell::new(No
 thread_local! {static GEOMETRY_PENDING:Cell<bool>=const{Cell::new(false)};}
 static LAST_FRAMES: LazyLock<Mutex<HashMap<WindowKey, Rect>>> = LazyLock::new(Default::default);
 static GENERATION: AtomicU64 = AtomicU64::new(0);
+// Only our own temporary presentation HWND is registered here, for the
+// lifetime of the guard. Never apply transparency to an application HWND.
+static PRESENTING: Mutex<Option<(u64, usize, Instant)>> = Mutex::new(None);
+const MAX_DURATION: Duration = Duration::from_millis(600);
 
 /// Delivered asynchronously on the registering thread. Do not query a foreign
 /// application inside a callback; just request a fresh normal task-list diff.
@@ -163,8 +167,51 @@ fn restore_frame(key: WindowKey) -> Option<Rect> {
     Some([r.left, r.top, r.right, r.bottom])
 }
 
+fn invalidate(expired_only: bool) -> u64 {
+    let mut live = PRESENTING.lock().unwrap_or_else(|e| e.into_inner());
+    if expired_only && !live.is_some_and(|(_, _, start)| start.elapsed() >= MAX_DURATION) {
+        return GENERATION.load(Ordering::Relaxed);
+    }
+    // DwmFlush may not return promptly after sleep, a driver reset or a
+    // remote desktop switch. Make the presentation invisible immediately.
+    if let Some((_, hwnd, _)) = live.take() {
+        unsafe { SetLayeredWindowAttributes(hwnd as HWND, 0, 0, LWA_ALPHA) };
+    }
+    GENERATION.fetch_add(1, Ordering::Relaxed) + 1
+}
 pub(crate) fn cancel() {
-    GENERATION.fetch_add(1, Ordering::Relaxed);
+    invalidate(false);
+}
+pub(crate) fn expire_stalled() {
+    invalidate(true);
+}
+
+struct Presentation<'a> {
+    surface: &'a Surface,
+    serial: u64,
+}
+impl Presentation<'_> {
+    fn opacity(&self, value: u8) -> bool {
+        let mut live = PRESENTING.lock().unwrap_or_else(|e| e.into_inner());
+        if self.serial != GENERATION.load(Ordering::Relaxed) {
+            return false;
+        }
+        live.get_or_insert_with(|| (self.serial, self.surface.0 as usize, Instant::now()));
+        unsafe { SetLayeredWindowAttributes(self.surface.0, 0, value, LWA_ALPHA) != 0 }
+    }
+}
+impl Drop for Presentation<'_> {
+    fn drop(&mut self) {
+        {
+            let mut live = PRESENTING.lock().unwrap_or_else(|e| e.into_inner());
+            if live.is_some_and(|(id, _, _)| id == self.serial) {
+                live.take();
+            }
+        }
+        // Hide before unregistering the individual thumbnails. Otherwise a
+        // partial frame can remain on screen throughout teardown.
+        unsafe { ShowWindow(self.surface.0, SW_HIDE) };
+    }
 }
 #[derive(Clone, Copy)]
 pub(crate) struct Request {
@@ -211,7 +258,7 @@ impl Request {
             return None;
         }
         let throat = (size * 0.33).clamp(9. * scale, 27. * scale);
-        let serial = GENERATION.fetch_add(1, Ordering::Relaxed) + 1;
+        let serial = invalidate(false);
         Some(Self {
             source,
             frame,
@@ -242,6 +289,10 @@ impl Request {
         ) else {
             return false;
         };
+        let presentation = Presentation {
+            surface: &host,
+            serial: self.serial,
+        };
         let mut visible = false;
         let start = Instant::now();
         let duration = if self.open { 0.337 } else { 0.395 };
@@ -263,6 +314,15 @@ impl Request {
             if !rows.render(&self, progress, host.0) {
                 return false;
             }
+            // At the tip of the funnel the first or last band can round to
+            // zero pixels. Never show an empty, unclipped monitor-sized HWND.
+            if rows.shape.is_empty() {
+                if visible {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(3));
+                continue;
+            }
             if !visible {
                 // Always below our Dock. Never activate, move, hide or restyle
                 // the source window in order to draw a transition.
@@ -281,6 +341,10 @@ impl Request {
                     return false;
                 }
                 visible = true;
+            }
+            let opacity = (255. * (1. - smooth((progress - 0.955) / 0.045))).round() as u8;
+            if !presentation.opacity(opacity) {
+                return false;
             }
             let at = Instant::now();
             if unsafe { DwmFlush() } < 0 {
@@ -321,7 +385,7 @@ impl Surface {
                 return None;
             }
             let surface = Self(hwnd);
-            if SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA) == 0 {
+            if SetLayeredWindowAttributes(hwnd, 0, 0, LWA_ALPHA) == 0 {
                 return None;
             }
             Some(surface)
@@ -372,9 +436,12 @@ impl Channel {
             compression: 0.09 * smooth((p - 0.12) / 0.33),
         }
     }
-    fn edges(&self, s: f64) -> [i32; 2] {
+    fn bend(&self, s: f64) -> f64 {
         let z = ((s - self.turn) / (0.868 - self.turn)).clamp(0., 1.);
-        let bend = self.join * z * z * z * (z * (z * 6. - 15.) + 10.);
+        self.join * z * z * z * (z * (z * 6. - 15.) + 10.)
+    }
+    fn edges(&self, s: f64) -> [i32; 2] {
+        let bend = self.bend(s);
         let l = self.left + (self.x - self.throat / 2. - self.left) * bend;
         let w = self.width + (self.throat - self.width) * bend;
         [l.round() as i32, (l + w).round() as i32]
@@ -399,10 +466,47 @@ impl Channel {
         }
         b
     }
+    // Distribute the same finite set of DWM thumbnails by both vertical
+    // travel and horizontal edge motion. Straight sections need few slices.
+    // Snap shared boundaries once, with at least one pixel per visible band.
+    fn boundaries(&self, limit: usize) -> impl Iterator<Item = (f64, i32)> + '_ {
+        let bottom = self.bottom();
+        let y = |s: f64| (self.top + s * self.depth).round() as i32;
+        let first = y(self.lead);
+        let last = y(bottom);
+        let cost = |s: f64| s * self.depth + self.width * self.bend(s);
+        let origin = cost(self.lead);
+        let total = cost(bottom) - origin;
+        let count = limit
+            .min((last - first).max(0) as usize)
+            .min((total / 4.).ceil() as usize);
+        let mut prev = first;
+        (0..=count).map(move |i| {
+            if i == 0 {
+                return (self.lead, first);
+            }
+            if i == count {
+                return (bottom, last);
+            }
+            let target = origin + total * i as f64 / count as f64;
+            let (mut lo, mut hi) = (self.lead, bottom);
+            for _ in 0..14 {
+                let mid = (lo + hi) * 0.5;
+                if cost(mid) < target {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            prev = y(hi).clamp(prev + 1, last - (count - i) as i32);
+            ((f64::from(prev) - self.top) / self.depth, prev)
+        })
+    }
 }
 struct Rows {
     slices: Vec<Thumbnail>, // DWM-owned source content, no CPU-side copies
     shape: Vec<POINT>,
+    outline: Vec<POINT>,
 }
 impl Rows {
     fn new(dst: HWND, src: HWND, height: i32) -> Option<Self> {
@@ -419,44 +523,36 @@ impl Rows {
         }
         Some(Self {
             slices,
-            shape: Vec::with_capacity(desired * 4),
+            shape: Vec::with_capacity(2 * (desired + 1)),
+            outline: Vec::with_capacity(2 * (desired + 1)),
         })
     }
     fn render(&mut self, r: &Request, p: f64, hwnd: HWND) -> bool {
         let channel = Channel::new(r, p);
         let [w, h] = self.slices[0].size;
-        let bottom = channel.bottom();
-        let span = (bottom - channel.lead) * channel.depth;
-        let n = self.slices.len().min((span / 3.).ceil().max(1.) as usize);
-        let at = |i: usize| {
-            let s = channel.lead + (bottom - channel.lead) * i as f64 / n as f64;
-            let y = (channel.top + s * channel.depth).round() as i32;
-            let v = (channel.uv(s).clamp(0., 1.) * f64::from(h)).round() as i32;
-            (s, y, v)
-        };
+        let sample = |s| (channel.uv(s).clamp(0., 1.) * f64::from(h)).round() as i32;
         self.shape.clear();
-        let opacity = (255. * (1. - smooth((p - 0.955) / 0.045))).round() as u8;
+        let mut boundaries = channel.boundaries(self.slices.len());
+        let (first, mut y0) = boundaries.next().unwrap();
+        let [mut l0, mut r0] = channel.edges(first);
+        let mut v0 = sample(first);
         let mut j = 0;
-        for i in 0..n {
-            let (s0, y0, v0) = at(i);
-            let (s1, y1, v1) = at(i + 1);
-            if y1 <= y0 || v0 >= h {
-                continue;
-            }
-            let [l0, r0] = channel.edges(s0);
+        for (s1, y1) in boundaries {
+            let v1 = sample(s1);
             let [l1, r1] = channel.edges(s1);
             let target = [l0.min(l1), y0, r0.max(r1), y1];
             let source = [0, v0, w, v1.max(v0 + 1).min(h)];
             if !self.slices[j].show(target, Some(source), 255) {
                 return false;
             }
-            j += 1;
-            self.shape.push(POINT { x: l0, y: y0 });
-            self.shape.push(POINT { x: r0, y: y0 });
-            if i + 1 == n {
-                self.shape.push(POINT { x: l1, y: y1 });
-                self.shape.push(POINT { x: r1, y: y1 });
+            if j == 0 {
+                self.shape.push(POINT { x: l0, y: y0 });
+                self.shape.push(POINT { x: r0, y: y0 });
             }
+            j += 1;
+            self.shape.push(POINT { x: l1, y: y1 });
+            self.shape.push(POINT { x: r1, y: y1 });
+            (l0, r0, y0, v0) = (l1, r1, y1, v1.min(h - 1));
         }
         for item in &mut self.slices[j..] {
             item.hide();
@@ -464,15 +560,17 @@ impl Rows {
         if j == 0 {
             return true;
         }
-        let outline = self
-            .shape
-            .iter()
-            .step_by(2)
-            .chain(self.shape.iter().skip(1).step_by(2).rev())
-            .copied()
-            .collect::<Vec<_>>();
+        self.outline.clear();
+        self.outline.extend(
+            self.shape
+                .iter()
+                .step_by(2)
+                .chain(self.shape.iter().skip(1).step_by(2).rev())
+                .copied(),
+        );
         unsafe {
-            let region = CreatePolygonRgn(outline.as_ptr(), outline.len() as i32, WINDING);
+            let region =
+                CreatePolygonRgn(self.outline.as_ptr(), self.outline.len() as i32, WINDING);
             if region.is_null() {
                 return false;
             }
@@ -480,7 +578,7 @@ impl Rows {
                 DeleteObject(region);
                 return false;
             }
-            SetLayeredWindowAttributes(hwnd, 0, opacity, LWA_ALPHA) != 0
+            true
         }
     }
 }
@@ -514,6 +612,28 @@ mod tests {
         assert!(a.uv(0.63) > b.uv(0.63));
     }
     #[test]
+    fn more_samples_on_the_bend_without_more_thumbnails() {
+        let c = Channel::new(&request(), 0.4);
+        let bands = 81;
+        let max_step = |points: Vec<f64>| {
+            points
+                .windows(2)
+                .map(|pair| (c.edges(pair[1])[0] - c.edges(pair[0])[0]).abs())
+                .max()
+                .unwrap()
+        };
+        let even = max_step(
+            (0..=bands)
+                .map(|i| c.lead + (c.bottom() - c.lead) * i as f64 / bands as f64)
+                .collect(),
+        );
+        let adaptive = max_step(c.boundaries(bands).map(|(s, _)| s).collect());
+        println!("Largest horizontal step {even} -> {adaptive} px ({bands} strips)");
+        assert!(adaptive < even);
+        assert_eq!(Channel::new(&request(), 1.).boundaries(bands).count(), 1);
+    }
+
+    #[test]
     fn native_funnel_preserves_order_at_each_scale() {
         for scale in [1., 1.25, 1.5, 2., 2.5] {
             let mut r = request();
@@ -523,6 +643,15 @@ mod tests {
             for step in 0..100 {
                 let c = Channel::new(&r, f64::from(step) / 100.);
                 assert!(c.bottom() > c.lead);
+                for n in [12, 81, 180] {
+                    let points: Vec<_> = c.boundaries(n).collect();
+                    assert!(points.len() <= n + 1);
+                    assert_eq!(points[0].0, c.lead);
+                    assert_eq!(points.last().unwrap().0, c.bottom());
+                    assert!(points
+                        .windows(2)
+                        .all(|b| b[0].0 < b[1].0 && b[0].1 < b[1].1));
+                }
                 let mut last = -1.;
                 for i in 0..101 {
                     let s = c.lead + (c.bottom() - c.lead) * f64::from(i) / 100.;
@@ -556,6 +685,15 @@ mod tests {
             ShowWindow(source, SW_SHOWNOACTIVATE);
             DwmFlush();
             let dest = Surface::new(1440, 900).unwrap();
+            let alpha = || {
+                let (mut a, mut flags) = (0u8, 0);
+                assert_ne!(
+                    GetLayeredWindowAttributes(dest.0, null_mut(), &mut a, &mut flags),
+                    0
+                );
+                a
+            };
+            assert_eq!(alpha(), 0);
             let style = GetWindowLongW(dest.0, GWL_EXSTYLE) as u32;
             assert_eq!(
                 style & (WS_EX_TRANSPARENT | WS_EX_NOACTIVATE),
@@ -570,7 +708,20 @@ mod tests {
                 );
                 for p in [0., 0.24, 0.4, 0.61, 0.875, 0.98] {
                     assert!(rows.render(&request(), p, dest.0));
+                    assert!(rows.shape.len() >= 4);
                 }
+                assert!(rows.render(&request(), 1., dest.0));
+                assert!(rows.shape.is_empty());
+                let guard = Presentation {
+                    surface: &dest,
+                    serial: invalidate(false),
+                };
+                assert!(guard.opacity(190));
+                assert_eq!(alpha(), 190);
+                cancel();
+                assert_eq!(alpha(), 0);
+                assert!(!guard.opacity(255));
+                drop(guard);
                 let handle = rows.slices[0].id_for_test();
                 drop(rows);
                 let mut size = windows_sys::Win32::Foundation::SIZE::default();

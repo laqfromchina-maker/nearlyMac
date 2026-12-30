@@ -74,12 +74,24 @@ function finishFlight(root, update=true) {
   const flight=flights.get(root);
   if(!flight)return;
   flights.delete(root);
+  clearTimeout(flight.timer);
   flight.animation.onfinish=flight.animation.oncancel=null;
-  flight.animation.cancel();
-  root.classList.remove('win-flight','win-depart');
+  try{flight.animation.cancel();}catch{}
+  // The element, its hit testing and its final native region must recover
+  // together, even if the graphics context disappeared during cancellation.
+  root.classList.remove('win-flight','win-depart','motion-hidden');
   root.inert=flight.inert;
   if(flight.mode==='close')root.remove();
+  WindowLayers.settled();
   if(update)syncWeb();
+}
+function watchFlight(root,flight){
+  clearTimeout(flight.timer);
+  // A WebView may stop delivering compositor frames and WAAPI callbacks
+  // while occluded. The user action has already set the desired hidden flag.
+  flight.timer=setTimeout(()=>{
+    if(flights.get(root)===flight)finishFlight(root);
+  },950);
 }
 function finishFlights(){
   if(!flights.size)return;
@@ -116,7 +128,8 @@ function flyWindow(root, mode, anchor=null){
     old.mode=mode;
     root.inert=leaving||old.inert;
     root.classList.toggle('win-depart',leaving);
-    old.animation.reverse();
+    try{old.animation.reverse();watchFlight(root,old);}
+    catch{finishFlight(root);return false;}
     return true;
   }
   finishFlight(root,false);
@@ -136,8 +149,18 @@ function flyWindow(root, mode, anchor=null){
   root.classList.add('win-flight');
   root.classList.toggle('win-depart',leaving);
   if(leaving)root.inert=true;
-  const animation=frames?root.animate(frames,{duration,easing,fill:'both'}):WindowMotion.start(root,mode==='open',anchor);
-  flights.set(root,{animation,mode,inert});
+  let animation;
+  try{
+    animation=frames?root.animate(frames,{duration,easing,fill:'both'}):WindowMotion.start(root,mode==='open',anchor);
+  }catch{
+    root.classList.remove('win-flight','win-depart','motion-hidden');
+    root.inert=inert;
+    WindowLayers.settled();
+    return false;
+  }
+  const flight={animation,mode,inert};
+  flights.set(root,flight);
+  watchFlight(root,flight);
   animation.onfinish=animation.oncancel=()=>{
     if(flights.get(root)?.animation===animation)finishFlight(root);
   };
@@ -837,6 +860,56 @@ const closeAll = () => {
   WindowLayers.peek();
   syncWeb();
 };
+const sessionPrompts = {
+  restart: ['重新启动', '要重新启动这台电脑吗？'],
+  shutdown: ['关机', '要关闭这台电脑吗？'],
+  signOut: ['注销', '要注销当前 Windows 账户吗？'],
+};
+function confirmSession([label, question]) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'fd-file-dialog session-dialog';
+  dialog.setAttribute('aria-label', question);
+  dialog.innerHTML = `<form method="dialog">
+    <div class="fd-dialog-art">${appIcon('computer')}</div>
+    <strong>${question}</strong>
+    <p>此操作将结束当前 Windows 会话。请先保存所有应用中的工作。</p>
+    <footer><button value="cancel" autofocus>取消</button>
+      <button value="confirm" class="danger">${label}</button></footer>
+  </form>`;
+  document.body.append(dialog);
+  return new Promise(resolve => {
+    dialog.addEventListener('keydown', e => e.stopPropagation());
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      resolve(dialog.returnValue === 'confirm');
+    }, {once:true});
+    dialog.showModal();
+  });
+}
+let sessionBusy = false;
+async function requestSession(action) {
+  if (sessionBusy || $('dialog[open]')) return;
+  if (hostConfig.preview) return toast('预览模式下无法执行系统操作，请正常启动 nearlyMac');
+  sessionBusy = true;
+  try {
+    const prompt = sessionPrompts[action];
+    if (prompt) {
+      const unsaved = () => {
+        const pane = [...panes.values()].find(r => r.isDirty?.());
+        if (!pane) return false;
+        openApp(pane.dataset.app);
+        toast('请先保存未完成的文稿，再' + prompt[0]);
+        return true;
+      };
+      if (unsaved() || !await confirmSession(prompt) || unsaved()) return;
+    }
+    await rpc('desktop.session', {action, confirmed:!!prompt});
+  } catch (e) {
+    toast(e);
+  } finally {
+    sessionBusy = false;
+  }
+}
 const appleMenu = () => [
   ['关于本机', command('settings', 'about')],
   '-',
@@ -847,6 +920,13 @@ const appleMenu = () => [
   ['聚焦搜索', spotlight],
   ['活动监视器',command('activity')],
   ['Windows 任务管理器', () => systemOpen('taskmgr')],
+  '-',
+  ['睡眠', () => requestSession('sleep')],
+  ['重新启动…', () => requestSession('restart')],
+  ['关机…', () => requestSession('shutdown')],
+  '-',
+  ['锁定屏幕', () => requestSession('lock')],
+  ['注销…', () => requestSession('signOut')],
   '-',
   ['最小化美化层', () => rpc('minimize')],
   ['退出美化层', command('exit')],

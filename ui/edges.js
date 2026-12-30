@@ -3,6 +3,11 @@ const post=value=>window.ipc.postMessage(JSON.stringify(value));
 const dock=$('#dock'),zone=$('#dockZone');
 const fixedPins=new Set(['finder','launchpad','trash','download']);
 let size=58,dockBase=58,lastWall,taskbar=0,expanded=false,collapseDock;
+let layout=0,taskbarPixels=null;
+// This WebView may settle on a new monitor after the desktop. Each region
+// belongs to one native layout and is measured at this view's own DPI.
+const ratio=()=>window.devicePixelRatio||1;
+const postDock=rect=>post({...rect,layout,dpr:ratio()});
 let edgeReveal={immersive:false,dock:false},dropSlot=null,gesture=null,queuedPaint=null;
 let suppressClick=false,lastDock,lastStatus,lastBackground,lastDim;
 const nav=$('#bar nav');
@@ -31,7 +36,7 @@ function reportDock(){
   const base=baseline();
   const collapsed=document.body.classList.contains('hiding')&&!zone.matches(':hover')&&!forced();
   const h=collapsed?5:height;
-  post({dockRect:{x:left+7,y:base-h,w:Math.max(1,width-14),h:Math.max(1,h-passthroughGap())}});
+  postDock({dockRect:{x:left+7,y:base-h,w:Math.max(1,width-14),h:Math.max(1,h-passthroughGap())}});
 }
 function revealDock(){
   clearTimeout(collapseDock);
@@ -43,9 +48,10 @@ function revealDock(){
   const h=gesture?.ghost?350:Math.min(350,Math.ceil(Math.max(height,(dockBase+size)/2+size*growth+108)));
   const x=gesture?.ghost?0:Math.max(0,left-220);
   const end=gesture?.ghost?innerWidth:Math.min(innerWidth,right+220);
-  post({expanded:true,x,y:baseline()-h,w:end-x,h:Math.max(1,h-passthroughGap())});
+  postDock({expanded:true,x,y:baseline()-h,w:end-x,h:Math.max(1,h-passthroughGap())});
 }
 function updateRegion(){
+  if(taskbarPixels!==null)taskbar=taskbarPixels/ratio();
   zone.style.bottom=(edgeReveal.immersive?0:taskbar)+'px';
   document.body.style.setProperty('--dock-baseline',zone.style.bottom);
   document.body.classList.toggle('strip-force-dock',forced());
@@ -55,7 +61,7 @@ function updateRegion(){
     // A mirrored Launchpad drag or immersive reveal only needs the Dock's
     // normal bounds until this surface's own pointer actually enters it.
     clearTimeout(collapseDock);
-    if(expanded)post({expanded:false});
+    if(expanded)postDock({expanded:false});
     expanded=false;
   }
 }
@@ -70,10 +76,14 @@ function slotFeedback(slot){
 }
 function paint(state){
   const iconSize=state.iconSize??state.size;
-  const layoutChanged=dockBase!==state.size||size!==iconSize||prefs.grow!==state.display.grow||prefs.growAmount!==state.display.growAmount||
+  const resize=dockBase!==state.size;
+  const layoutChanged=resize||size!==iconSize||prefs.grow!==state.display.grow||prefs.growAmount!==state.display.growAmount||
     prefs.reduce!==state.display.reduce||document.body.classList.contains('hiding')!==!!state.hide;
   Object.assign(prefs,state.display);
   document.body.classList.toggle('opaque',!!prefs.opaque);
+  // Icon sizes change immediately. Only the magnification lens should ease
+  // between heights, or the first crop can be up to 54 CSS pixels too short.
+  if(resize)dock.classList.toggle('resizing-base',true);
   dockBase=state.size;
   size=iconSize;
   document.body.style.setProperty('--dock-size',dockBase+'px');
@@ -113,6 +123,7 @@ function paint(state){
   magnifyDock(dock,-1e5,prefs,size);
   if(dropSlot!==null)slotFeedback(dropSlot);
   updateRegion();
+  if(resize)dock.classList.toggle('resizing-base',false);
 }
 window.receive=state=>{
   if('notice' in state){
@@ -130,6 +141,11 @@ window.receive=state=>{
   }
   // Incremental geometry messages can arrive between full menu / Dock paints.
   // Never let an unrelated repaint reset the current reveal or drag state.
+  if(Number.isFinite(state.layout)){
+    if(state.layout<layout)return;
+    layout=state.layout;
+    taskbarPixels=Math.max(0,state.taskbarPixels);
+  }
   if('edgeReveal' in state){
     edgeReveal=state.edgeReveal||{immersive:false,dock:false};
     if(edgeReveal.immersive)paintBanner(null);
@@ -164,6 +180,16 @@ window.onresize=()=>{
   if($('#nc-banner')){paintBanner(null);post({noticeRect:null});}
   updateRegion();
 };
+// Re-measure if a delayed layout, stylesheet or DPI change resized the
+// strip after paint(). Hover has its own larger region until pointerleave.
+new ResizeObserver(()=>{
+  if(!expanded&&lastDock!==undefined)reportDock();
+}).observe(zone,{box:'border-box'});
+function watchDpi(){
+  const query=matchMedia('(resolution: '+ratio()+'dppx)');
+  query.addEventListener('change',()=>{watchDpi();updateRegion();},{once:true});
+}
+watchDpi();
 zone.onpointerenter=()=>{reportDock();revealDock();};
 zone.onpointerleave=()=>{
   if(gesture?.ghost||dropSlot!==null)return;
@@ -171,7 +197,7 @@ zone.onpointerleave=()=>{
   clearTimeout(collapseDock);
   collapseDock=setTimeout(()=>{
     if(!zone.matches(':hover')&&!gesture?.ghost&&dropSlot===null){
-      if(expanded)post({expanded:false});
+      if(expanded)postDock({expanded:false});
       expanded=false;reportDock();
     }
   },prefs.reduce||document.body.classList.contains('hiding')?0:180);

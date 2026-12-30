@@ -37,6 +37,7 @@ body.dock-dragging #dockZone{transform:translateX(-50%)!important;transition:non
 .strip #appSwitch{background:#e2e2e6}
 .strip.dark #appSwitch{background:#353539}
 .strip #dockZone{transition:none}
+.strip #dock.resizing-base{transition:none}
 /* A click can leave keyboard focus on an icon. Native clipping and the CSS
    transform must still agree on the five-pixel auto-hide target. */
 body.strip.hiding:not(.strip-force-dock) #dockZone:not(:hover){

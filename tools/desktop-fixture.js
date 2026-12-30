@@ -34,6 +34,34 @@
     assert(pairedWallpaper(id,true).endsWith('-dark')&&!pairedWallpaper(id,false).endsWith('-dark'),'missing pair '+id);
   }
   await capture('desktop');
+  // The fixture replaces rpc with mockRpc. Never dispatch a real session action.
+  const sessionCalls=()=>calls.filter(([key])=>key==='desktop.session').map(([,data])=>data);
+  const sessionMenu=async label=>{
+    await window.edgeAction({action:'bar',id:'apple'});
+    const row=$$('button',popup).find(b=>b.textContent===label);
+    assert(row&&!popup.hidden,'missing session action '+label);
+    row.click();
+  };
+  await sessionMenu('关机…');
+  assert(!$('dialog[open]')&&!sessionCalls().length,'session action permitted in preview');
+  hostConfig.preview=false;
+  for(const [label,action] of [['重新启动…','restart'],['关机…','shutdown'],['注销…','signOut']]){
+    const n=sessionCalls().length;
+    await sessionMenu(label);
+    const cancel=$('.session-dialog[open] button[value="cancel"]');
+    assert(cancel&&document.activeElement===cancel,'cancel must be the default');
+    await requestSession('lock');
+    cancel.click();
+    await until(()=>!sessionBusy,'cancel did not clear session action');
+    assert(sessionCalls().length===n,'cancel or second click dispatched a session action');
+    await sessionMenu(label);
+    $('.session-dialog button[value="confirm"]').click();
+    await until(()=>!sessionBusy,'session action did not finish');
+    assert(sessionCalls().length===n+1&&sessionCalls()[n].action===action&&sessionCalls()[n].confirmed,'wrong session action');
+  }
+  await sessionMenu('睡眠');await sessionMenu('锁定屏幕');
+  assert(sessionCalls().map(v=>v.action).join(',')==='restart,shutdown,signOut,sleep,lock','unexpected session action order');
+  hostConfig.preview=true;
   assert(prefs.hideTaskbar&&prefs.pauseAnimations,'default Windows integration missing after upgrade');
   await until(()=>resident.length,'test tray did not load');
   const trayClick=()=>window.edgeAction({action:'tray',id:'test-tray'});
@@ -137,6 +165,13 @@
   }
   const a=openApp('settings','appearance');
   await wait(120);
+  hostConfig.preview=false;
+  a.isDirty=()=>true;
+  await sessionMenu('关机…');
+  assert(!$('dialog[open]')&&sessionCalls().length===5,'unsaved document bypassed');
+  delete a.isDirty;
+  hostConfig.preview=true;
+  log('Session menu, preview, confirmations, cancellation and unsaved document guards OK');
   a.goto('dock');await wait(80);
   for(const key of ['hideTaskbar','pauseAnimations']){
     const option=$('[data-bind="'+key+'"]',a);
@@ -320,6 +355,34 @@
   await pressDock('settings',null,'desktop');
   await wait(620);
   assert(!flights.size&&!a.hidden&&!a.inert&&!a.classList.contains('motion-hidden'),'reversed flight leaked');
+  // Force the no-preview path, then pause WAAPI indefinitely. Neither a
+  // missing finish callback nor a renderer that throws may strand a pane.
+  const block=document.createElement('span');
+  block.dataset.noPreview='';
+  a.append(block);
+  const animate=a.animate.bind(a);
+  a.animate=(...args)=>{
+    const effect=animate(...args);
+    effect.pause();
+    return effect;
+  };
+  winAction(a,'min');
+  assert(flights.get(a)?.animation.effect,'expected WAAPI fallback');
+  await until(()=>!flights.has(a),'paused minimize remained on screen');
+  assert(a.hidden&&!a.inert&&!a.classList.contains('win-depart'),'paused pane still intercepts input');
+  activate(a);
+  await until(()=>!flights.has(a),'paused restore blocked the window');
+  assert(!a.hidden&&!a.inert&&getComputedStyle(a).opacity==='1','paused restore left a transparent pane');
+  delete a.animate;
+  block.remove();
+  const startMotion=WindowMotion.start;
+  WindowMotion.start=root=>{
+    root.classList.add('motion-hidden');
+    return {cancel(){throw Error('lost context')},reverse(){throw Error('lost context')}};
+  };
+  try{winAction(a,'min');activate(a);}finally{WindowMotion.start=startMotion;}
+  assert(!flights.size&&!a.hidden&&!a.inert&&getComputedStyle(a).opacity==='1','interrupted animation leaked');
+  log('Stalled WAAPI, failed GPU cancellation and focus recovery passed');
   setPref('reduce',true);
   guard();
   log('Stage, Dock, glass and reversal passed');

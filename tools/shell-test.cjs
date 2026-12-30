@@ -27,7 +27,10 @@ function element(selector){
   return el;
 }
 const messages=[];
+let remeasure,dpiChange;
 const env={
+  ResizeObserver:class{constructor(cb){remeasure=cb}observe(node){assert.equal(node,element('#dockZone'))}},
+  matchMedia:()=>({addEventListener:(_,cb)=>{dpiChange=cb}}),
   document:{body:element('body'),addEventListener(){}},
   ipc:{postMessage:v=>messages.push(JSON.parse(v))},addEventListener(){},
   setInterval(){},clearTimeout(){},prefs:{},innerWidth:1920,innerHeight:1080,dockBaseline:40,
@@ -50,6 +53,12 @@ assert.equal(element('#bar nav').writes,1);
 assert.equal(element('#bar aside').writes,1);
 assert.equal(element('#dock').writes,1);
 assert.equal(messages.at(-1).dockRect.h,77,'transparent bottom gap must pass through');
+const zone=element('#dockZone'),originalBounds=zone.getBoundingClientRect;
+zone.getBoundingClientRect=()=>({...originalBounds(),height:146});
+remeasure();
+assert.equal(messages.at(-1).dockRect.y,1080-146,'a late resize must refresh the native crop');
+zone.getBoundingClientRect=originalBounds;
+remeasure();
 assert.equal(element('[data-key="app"]').textContent,'访达');
 env.receive({shakePointer:true});
 assert(element('body').classList.contains('shake-pointer'));
@@ -77,6 +86,18 @@ env.document.onclick({target:{closest:()=>({dataset:{s:'network'}})}});
 assert.deepEqual(messages.at(-1),{action:'status',id:'network'});
 env.document.oncontextmenu({target:{closest:()=>({dataset:{tray:'tray-known-4'}})},clientX:920,preventDefault(){}});
 assert.deepEqual(messages.at(-1),{action:'trayOptions',id:'tray-known-4',x:920});
+env.devicePixelRatio=1.25;
+env.receive({layout:5,taskbarPixels:60,edgeReveal:{immersive:false,dock:true}});
+assert.equal(messages.at(-1).dockRect.y,1080-96-48);
+assert.equal(messages.at(-1).layout,5);
+env.devicePixelRatio=1.5;
+dpiChange();
+assert.equal(messages.at(-1).dpr,1.5);
+assert.equal(messages.at(-1).dockRect.y,1080-96-40);
+env.receive({layout:6,taskbarPixels:0,edgeReveal:{immersive:false,dock:true}});
+env.receive({layout:5,taskbarPixels:60,edgeReveal:{immersive:false,dock:true}});
+assert.equal(messages.at(-1).layout,6);
+assert.equal(messages.at(-1).dockRect.y,1080-96,'old taskbar baseline returned');
 
 const prefScript=ui('common.js').split('const defaults = ')[1].split('let statusInfo')[0];
 const profile={wall:'islands',revision:3,hideTaskbar:false,followMotion:true};

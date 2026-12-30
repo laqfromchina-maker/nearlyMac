@@ -25,6 +25,7 @@ mod nativefx;
 mod network;
 mod platform;
 mod services;
+mod session;
 mod shell_guard;
 mod shortcuts;
 mod stack_windows;
@@ -485,6 +486,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             monitor_check=now+std::time::Duration::from_secs(1);
         }
         if now>=refresh_at {
+            nativefx::expire_stalled();
             if let Some(b)=edges.as_mut(){
                 b.update(&win);
                 if diagnostic {
@@ -547,6 +549,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 window_id,..
             } if window_id==win.id() => {let _=shell.evaluate_script("window.requestExit ? requestExit() : window.ipc.postMessage('[0,\"quit\",{}]')");},
             Event::LoopDestroyed=>{
+                nativefx::cancel();
                 watch.take();
                 stack.take();
                 if let Some(b)=edges.as_mut(){b.release();}
@@ -638,6 +641,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                             }
                         }
                         "desktop.ready"=>{ready=true;refresh_at=now;finish(Ok(Value::Null));}
+                        "desktop.session" if id!=0=>{
+                            thread::spawn(move||finish(session::request(&data,preview)));
+                        }
                         "desktop.openAppData" => {
                             let root = app_data.clone();
                             thread::spawn(move || finish(system::open_app_data(&root)));
@@ -744,7 +750,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                                 finish(startup_state.clone().map(Value::Bool));
                             }
                         }
-                        "windows" | "apps" | "appIcons" | "launch" | "open" | "status" | "toggleWindow" => {
+                        "windows" | "apps" | "appIcons" | "launch" | "open" | "status" | "toggleWindow" | "focus" => {
                             thread::spawn(move || finish(system::handle(&action, &data)));
                         }
                         s if s.starts_with("finder.") => {

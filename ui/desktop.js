@@ -121,6 +121,7 @@ function focusGroup(id){
 // Only a Dock click toggles visibility. Launchpad, search, Alt+Tab, the
 // switcher and menu commands must always bring a window to the front.
 async function pressDock(id,anchor,foreground){
+  if(!groups.get(id)?.length)NativeMotion.interrupt();
   if(id==='launchpad'&&overlay.className==='launch')return closeOverlay();
   const group=groups.get(id);
   if(group?.length){

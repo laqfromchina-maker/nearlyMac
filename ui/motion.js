@@ -11,7 +11,7 @@ const WindowMotion = (() => {
     uniform vec4 view;
     uniform vec4 path;   // tip x, tip y, throat width, start of the bend
     uniform float p;     // 0 = open, 1 = in the Dock
-    out vec2 uv;
+    out vec3 sampleAt;
     out float opacity;
     float ease(float t){return t*t*t*(t*(t*6.0-15.0)+10.0);}
     float travel(float q,float compression){
@@ -30,21 +30,27 @@ const WindowMotion = (() => {
       float s=i*height/depth;
       float z=clamp((s-path.w)/(.868-path.w),0.,1.);
       float bend=join*ease(z);
-      float x=mix(rect.x+rect.z*u,path.x+(u-.5)*path.z,bend);
+      float left=mix(rect.x,path.x-.5*path.z,bend);
+      float width=mix(rect.z,path.z,bend);
+      // Cover both sides of the outermost pixel for analytic antialiasing.
+      float x=left+width*u+(u-.5)*4.;
       float y=rect.y+i*height;
       float compression=.09*smoothstep(.12,.45,p);
       float row=(travel(s,compression)-travel(lead,compression))*depth/rect.w;
-      uv=vec2(u,row);
+      sampleAt=vec3(x-left,width,row);
       opacity=1.-smoothstep(.955,1.,p);
       gl_Position=vec4((vec2(x,y)-view.xy)/view.zw*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);
     }`;
   const fragment=`#version 300 es
     precision highp float;
     uniform sampler2D pane;
-    in vec2 uv;
+    in vec3 sampleAt;
     in float opacity;
     out vec4 color;
     void main(){
+      // Interpolate the edges, then divide here. Directly interpolating u
+      // across the two triangles of a narrow band kinks vertical strokes.
+      vec2 uv=vec2(sampleAt.x/sampleAt.y,sampleAt.z);
       vec2 inset=min(uv,vec2(1.)-uv);
       vec2 edge=clamp(inset/max(fwidth(uv),vec2(.00001))+.5,0.,1.);
       color=texture(pane,clamp(uv,0.,1.))*(opacity*edge.x*edge.y);
@@ -163,12 +169,12 @@ const WindowMotion = (() => {
   }
   function release(a){
     clearTimeout(a.deadline);
+    a.root.classList.remove('motion-hidden');
     a.clone?.remove();a.clone=null;
     if(a.capture)canvas?.removeEventListener('paint',a.capture);
     a.capture=null;
-    if(a.texture&&gl)gl.deleteTexture(a.texture);
+    if(a.texture&&gl&&!gl.isContextLost())gl.deleteTexture(a.texture);
     a.texture=null;
-    a.root.classList.remove('motion-hidden');
     if(!active.delete(a)||active.size)return;
     cancelAnimationFrame(raf);raf=0;
     if(canvas)canvas.style.display='none';
@@ -179,7 +185,10 @@ const WindowMotion = (() => {
   function end(a,cancelled=false){
     if(a.ended)return;
     a.ended=true;
-    if(a.effect){a.effect.onfinish=a.effect.oncancel=null;a.effect.cancel();}
+    if(a.effect){
+      a.effect.onfinish=a.effect.oncancel=null;
+      try{a.effect.cancel();}catch{}
+    }
     release(a);
     const fn=cancelled?a.oncancel:a.onfinish;
     fn?.();
@@ -204,7 +213,9 @@ const WindowMotion = (() => {
       const w=Math.ceil(width),h=Math.ceil(height);
       if(!w||!h||Math.max(w,h)>limit||w*h>16500000)throw Error('Invalid texture');
       const mode=gl.TEXTURE_2D;
-      a.texture=gl.createTexture();gl.bindTexture(mode,a.texture);
+      a.texture=gl.createTexture();
+      if(!a.texture||gl.isContextLost())throw Error('Texture unavailable');
+      gl.bindTexture(mode,a.texture);
       gl.texParameteri(mode,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
       gl.texParameteri(mode,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
       gl.texParameteri(mode,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
@@ -215,7 +226,6 @@ const WindowMotion = (() => {
       if(gl.getError()!==gl.NO_ERROR)throw Error('Texture upload failed');
       a.clone.remove();a.clone=a.capture=null;
       clearTimeout(a.deadline);
-      a.deadline=setTimeout(()=>end(a,true),1800);
       if(!raf)raf=requestAnimationFrame(draw);
     }catch{fallback(a);}
   }
@@ -228,7 +238,8 @@ const WindowMotion = (() => {
       let again=false;
       for(const a of active){
         if(!a.texture)continue;
-        if(!a.started){a.started=true;a.root.classList.add('motion-hidden');a.last=now;}
+        const first=!a.started;
+        if(first){a.started=true;a.last=now;}
         const dt=Math.max(0,now-a.last);
         a.last=now;
         a.p=Math.max(0,Math.min(1,a.p+a.sign*dt/(a.sign===1?492:439)));
@@ -238,6 +249,10 @@ const WindowMotion = (() => {
         gl.uniform4fv(uniforms.path,a.path);
         gl.bindTexture(gl.TEXTURE_2D,a.texture);
         gl.drawArrays(gl.TRIANGLE_STRIP,0,2*(count+1));
+        if(first){
+          if(gl.getError()!==gl.NO_ERROR)throw Error('Motion frame failed');
+          a.root.classList.add('motion-hidden');
+        }
         again=true;
       }
       for(const a of complete)end(a);
@@ -307,8 +322,9 @@ const WindowMotion = (() => {
       };
       row(lead);
       // Both ends are straight. Sample only the curved part of the path.
-      for(let i=0;i<=32;i++){
-        const s=start+(.868-start)*i/32;
+      // The native protocol accepts 96 points including both straight ends.
+      for(let i=0;i<=45;i++){
+        const s=start+(.868-start)*i/45;
         if(s>lead&&s<hi)row(s);
       }
       row(hi);

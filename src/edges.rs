@@ -57,6 +57,13 @@ pub(crate) fn css_rect(v: &Value, scale: f64, limits: Bounds) -> Option<Bounds> 
     )
 }
 
+// A late measurement from the previous taskbar offset or display can crop
+// a perfectly valid Dock in half. Keep the last good bounds in that case.
+fn dock_scale(v: &Value, layout: u32) -> Option<f64> {
+    let scale = v["dpr"].as_f64()?;
+    (v["layout"].as_u64() == Some(layout as u64) && (0.5..=8.).contains(&scale)).then_some(scale)
+}
+
 // A transient banner may claim only a small part of the upper right corner.
 fn notice_bounds(r: &Value, scale: f64, w: i32, h: i32, top: i32) -> Option<Bounds> {
     css_rect(
@@ -386,6 +393,7 @@ pub struct Edges {
     mirror: (bool, bool, f64, bool),
     dirty: bool,
     dock_rect: Option<Bounds>,
+    dock_layout: u32,
     hover_area: Option<Bounds>,
     resize_gaps: Vec<Bounds>,
     menu_gaps: Vec<Bounds>,
@@ -475,6 +483,7 @@ impl Edges {
             mirror: (false, false, 0., false),
             dirty: true,
             dock_rect: None,
+            dock_layout: 0,
             hover_area: None,
             resize_gaps: Vec::new(),
             menu_gaps: Vec::new(),
@@ -588,27 +597,17 @@ impl Edges {
             width,
             base,
         ];
-        if let Some(dock) = v.get("dockRect") {
-            self.dock_rect = css_rect(dock, self.scale, lower);
-        }
-        if let Some(b) = v["expanded"].as_bool() {
-            self.hover_area = if !b {
-                None
-            } else if v.get("x").is_some() {
-                css_rect(v, self.scale, lower)
-            } else {
-                let px =
-                    |key: &str| (v[key].as_f64().unwrap_or_default() * self.scale).round() as i32;
-                intersection(
-                    [
-                        px("left"),
-                        base - px("height").clamp(0, (self.scale * 350.) as i32),
-                        px("right"),
-                        base,
-                    ],
-                    lower,
-                )
-            };
+        if let Some(scale) = dock_scale(v, self.dock_layout) {
+            if let Some(dock) = v.get("dockRect") {
+                self.dock_rect = css_rect(dock, scale, lower);
+            }
+            if let Some(expanded) = v["expanded"].as_bool() {
+                self.hover_area = if expanded {
+                    css_rect(v, scale, lower)
+                } else {
+                    None
+                };
+            }
         }
         if let Some(r) = v.get("switch") {
             self.switch_box = css_rect(r, self.scale, [0, 0, width, height]);
@@ -832,7 +831,7 @@ impl Edges {
                 // position. The taskbar underneath stays clickable during reflow.
                 self.dock_rect = None;
                 self.hover_area = None;
-                self.paint(&json!({"taskbar":offset as f64 / scale}));
+                self.dock_layout = self.dock_layout.wrapping_add(1);
             }
             self.last_work = Some(work);
             let (menu, dock) = if self.immersive {
@@ -860,8 +859,9 @@ impl Edges {
             if !dock {
                 self.hover_area = None;
             }
-            if changed || full_changed || (self.immersive && layers_changed) {
+            if changed || moved || full_changed || (self.immersive && layers_changed) {
                 self.paint(&json!({
+                    "layout":self.dock_layout, "taskbarPixels":offset,
                     "edgeReveal":{"immersive":self.immersive,"menu":menu,"dock":dock}
                 }));
             }
@@ -983,6 +983,19 @@ mod tests {
             css_rect(&json!({"x":0,"y":951,"w":1600,"h":5}), 1., area),
             None
         );
+    }
+
+    #[test]
+    fn dock_crop_uses_the_companion_dpi_and_rejects_stale_layouts() {
+        let msg = json!({"layout":12, "dpr":1.25, "dockRect":{"x":40,"y":688,"w":800,"h":80}});
+        let scale = dock_scale(&msg, 12).unwrap();
+        assert_eq!(
+            css_rect(&msg["dockRect"], scale, [0, 500, 1600, 960]),
+            Some([50, 860, 1050, 960])
+        );
+        assert_eq!(dock_scale(&msg, 13), None);
+        assert_eq!(dock_scale(&json!({"layout":12, "dpr":0}), 12), None);
+        assert_eq!(dock_scale(&json!({"dpr":1.25}), 12), None);
     }
 
     #[test]

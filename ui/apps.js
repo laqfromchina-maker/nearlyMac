@@ -248,7 +248,7 @@ function mountSettings(root, initial = 'appearance') {
       heading('硬件与网络')+group(link('os','printers','打印机'),link('pref','touchpad','触控板'),link('pref','proxy','系统代理'),link('pref','vpn','VPN'),link('os','taskbar','系统任务栏'))+
       heading('其他')+controls(['clipboard','剪贴板历史'],['focus','Windows 免打扰'],['lock','锁屏界面'],['multitask','系统多任务处理']),
     about: () =>
-      `<div class="aboutLogo">${appIcon('computer')}<h2>nearlyMac 桌面</h2><p>版本 0.3.5</p></div>` +
+      `<div class="aboutLogo">${appIcon('computer')}<h2>nearlyMac 桌面</h2><p>版本 0.3.6</p></div>` +
       group(
         `<div class="setRow">操作系统<span>${esc(statusInfo.os || 'Windows')} · ${Number(statusInfo.build)}</span></div>
         <div class="setRow">显示分辨率<span>${Math.round(screen.width * devicePixelRatio)} × ${Math.round(screen.height * devicePixelRatio)}</span></div>`,

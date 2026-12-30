@@ -57,9 +57,13 @@ proto.drawArrays=function(...args){
   // Compare both edges of an identical physical scanline across several frames.
   const row=520,buf=new Uint8Array(canvas.width*4);
   gl.readPixels(0,canvas.height-1-Math.floor((row-top)*canvas.height/sy),canvas.width,1,gl.RGBA,gl.UNSIGNED_BYTE,buf);
-  let min=canvas.width,max=-1;
-  for(let i=0;i<canvas.width;i++)if(buf[i*4+3]>80){min=Math.min(i,min);max=i;}
-  samples.push({p:+a.p.toFixed(3),min,max});
+  let min=canvas.width,max=-1,soft=0;
+  for(let i=0;i<canvas.width;i++){
+    const alpha=buf[i*4+3];
+    if(alpha>80){min=Math.min(i,min);max=i;}
+    if(alpha>0&&alpha<255)soft++;
+  }
+  samples.push({p:+a.p.toFixed(3),min,max,soft});
 };
 function run(open,reverse=false){
   return new Promise((ok,fail)=>{
@@ -89,6 +93,7 @@ function run(open,reverse=false){
   const comparable=samples.filter(s=>s.p>=.285&&s.p<=.715);
   if(comparable.length<2||comparable.some(s=>s.max-s.min<18||Math.abs(s.min-comparable[0].min)>2||Math.abs(s.max-comparable[0].max)>2))
     throw Error('S-wall drift after entry ramp');
+  if(!comparable.some(s=>s.soft>0))throw Error('No edge antialiasing');
   mode='timing';
   for(const direction of [true,false,true]){
     last=0;

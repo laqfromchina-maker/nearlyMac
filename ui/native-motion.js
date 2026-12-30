@@ -2,13 +2,14 @@
 // The event hook is only a wake-up hint. Compare validated window identities so
 // a focus change, icon refresh or title update never restarts the animation.
 const NativeMotion=(()=>{
-  let initialized=false,previous=new Map(),initialDelay=0,followUp=0,restore=null;
+  let initialized=false,previous=new Map(),initialDelay=0,followUp=0,restore=null,playing=null;
   const suppressed=new Map(),launches=new Map(),awaitingFocus=new Map();
   const enabled=()=>!!hostConfig.edges&&prefs.shellBars&&prefs.windowsMotion!==false
     &&!reducedMotion();
   const anchorFor=(win,anchor)=>anchor||dockAnchor(win.group)||dockAnchor('launchpad');
   function stop(){
     restore=null;
+    playing?.(false);
     suppressed.clear();launches.clear();awaitingFocus.clear();
     if(hostConfig.edges)rpc('stopMotion').catch(()=>{});
   }
@@ -16,7 +17,27 @@ const NativeMotion=(()=>{
     if(!enabled()||win.primary===false)return Promise.resolve(false);
     const target=anchorFor(win,anchor);
     if(!target)return Promise.resolve(false);
-    return rpc('windowMotion',{id:win.id,open,anchor:target,before}).catch(()=>false);
+    // The real window must be usable even if DWM never answers. An older
+    // timer or a late reply must not cancel the next window's animation.
+    playing?.(false);
+    return new Promise(resolve=>{
+      const finish=shown=>{
+        if(playing!==finish)return;
+        clearTimeout(timer);
+        playing=null;
+        resolve(shown);
+      };
+      const timer=setTimeout(()=>{
+        if(playing!==finish)return;
+        rpc('stopMotion').catch(()=>{});
+        finish(false);
+      },600);
+      playing=finish;
+      rpc('windowMotion',{id:win.id,open,anchor:target,before}).then(finish,()=>finish(false));
+    });
+  }
+  function interrupt(){
+    if(restore||playing)stop();
   }
   function suppress(win,open){
     suppressed.set(win.id,{open,until:performance.now()+1500});
@@ -54,6 +75,11 @@ const NativeMotion=(()=>{
     const win=changes.find(w=>w.focus&&!w.minimized)||changes.find(w=>launches.has(w.group))||
       (changes.length===1?changes[0]:null);
     if(!win)return;
+    if(restore){
+      // Do not take focus back from an app selected during a slow restore.
+      if(win.focus&&!win.minimized)stop();
+      else return;
+    }
     const recent=launches.get(win.group);
     launches.delete(win.group);
     play(win,!win.minimized,recent?.anchor);
@@ -71,10 +97,10 @@ const NativeMotion=(()=>{
         play(win,false,anchor);
       }else if(win.minimized){
         restore=ticket;
-        const shown=await play(win,true,anchor,true);
+        await play(win,true,anchor,true);
         if(restore!==ticket)return;
         restore=null;
-        if(shown)suppress(win,true);
+        suppress(win,true);
         return rpc('focus',{id:win.id});
       }
     }
@@ -88,6 +114,6 @@ const NativeMotion=(()=>{
     clearTimeout(followUp);
     followUp=setTimeout(scanWindows,205);
   }
-  return {toggle,observed,launch,stop,changed};
+  return {toggle,observed,launch,stop,interrupt,changed};
 })();
 window.windowChanged=NativeMotion.changed;

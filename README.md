@@ -1,16 +1,22 @@
-# nearlyMac [v0.3.5](https://github.com/laqfromchina-maker/nearlyMac/releases/tag/v0.3.5)
+# nearlyMac [v0.3.6](https://github.com/laqfromchina-maker/nearlyMac/releases/tag/v0.3.6)
 
 **用 Rust 为 Windows 10 / 11 打造的 macOS 风格桌面。由 GPT-6.3 Astra 辅助开发。**
 
 nearlyMac 把常用的窗口、文件和系统控制集中到桌面、访达、悬浮程序坞和顶部菜单栏。原来的 Windows 应用可以继续使用。你可以从一个普通窗口开始体验，退出后回到熟悉的 Windows 桌面。
 
-**下载 Windows x64 版**　[安装包 EXE](https://github.com/laqfromchina-maker/nearlyMac/releases/download/v0.3.5/nearlyMac-v0.3.5-Setup-x64.exe) · [便携版 ZIP](https://github.com/laqfromchina-maker/nearlyMac/releases/download/v0.3.5/nearlyMac-v0.3.5-portable.zip) · [SHA-256 校验值](https://github.com/laqfromchina-maker/nearlyMac/releases/download/v0.3.5/SHA256SUMS.txt) · [全部版本](https://github.com/laqfromchina-maker/nearlyMac/releases)
+**下载 Windows x64 版**　[安装包 EXE](https://github.com/laqfromchina-maker/nearlyMac/releases/download/v0.3.6/nearlyMac-v0.3.6-Setup-x64.exe) · [便携版 ZIP](https://github.com/laqfromchina-maker/nearlyMac/releases/download/v0.3.6/nearlyMac-v0.3.6-portable.zip) · [SHA-256 校验值](https://github.com/laqfromchina-maker/nearlyMac/releases/download/v0.3.6/SHA256SUMS.txt) · [全部版本](https://github.com/laqfromchina-maker/nearlyMac/releases)
 
 首次使用建议下载安装包，完成后选择“窗口预览”。便携版需要本机已有 WebView2，解压后运行 `.\nearlyMac.exe --windowed` 即可预览。两个版本的 App Store 都使用系统中的 WinGet。程序尚未签名，运行前请核对下载来源和[文件校验值](docs/安装版.md)。
 
 ![nearlyMac 桌面，使用潮汐群岛壁纸，左上角为时钟和日历，下方为悬浮程序坞](docs/previews/ui-desktop.png)
 
 [使用指南](docs/使用指南.md) · [内置应用](docs/内置应用.md) · [壁纸图册](docs/Wallpapers.md) · [应用管理](docs/应用管理.md) · [安装与排错](docs/安装版.md) · [测试记录](docs/验证记录.md) · [MIT 许可证](LICENSE)
+
+## v0.3.6 更新
+
+- 修复悬浮程序坞在启动、图标尺寸或屏幕缩放变化后只显示一部分的问题。
+- 处理部分窗口在打开、最小化或还原动画中卡住、变透明的情况。调整漏斗曲线采样，减轻边缘锯齿。
+- 在正式桌面点左上角 **「≈」** 可选择 **睡眠、重新启动、关机、锁定屏幕、注销**。重新启动、关机和注销会先提示确认。只想回到 Windows 时，选择 **退出美化层**。
 
 ## 桌面功能
 
@@ -24,13 +30,13 @@ nearlyMac 把常用的窗口、文件和系统控制集中到桌面、访达、�
 | 叠加调节屏幕亮度 | 控制中心和[显示器设置](docs/previews/ui-dual-light.png)同时显示硬件、软件两条滑块。硬件不可用时，软件调光仍可使用 |
 | 打开常驻应用 | 点击菜单栏中的托盘图标或“…”列表项目，右键可选择其他可用的打开方式 |
 
-**0.3.5 的正式桌面**默认在悬浮程序坞启用期间隐藏 Windows 任务栏，并暂停 Windows 的窗口和客户端动画，减少两套动画重叠。切换至 Windows 或退出后恢复。两项开关位于 **系统设置 → 桌面与程序坞**。旧版设置首次迁移时会启用临时隐藏。窗口预览和全屏预览都保留原有 Windows 设置。
+**正式桌面**默认在悬浮程序坞启用期间隐藏 Windows 任务栏，并暂停 Windows 的窗口和客户端动画，减少两套动画重叠。切换至 Windows 或退出后恢复。两项开关位于 **系统设置 → 桌面与程序坞**。旧版设置首次迁移时会启用临时隐藏。窗口预览和全屏预览都保留原有 Windows 设置。
 
 nearlyMac 是独立开发的桌面美化项目，与 Apple、Microsoft 或 OpenAI 没有官方隶属关系。底层仍为 Windows，Explorer 保持运行。实验性的 Mac 应用兼容功能仅支持部分程序。
 
 ## 从源码开始
 
-当前公开源码版本为 **0.3.5**，目标平台为 Windows 10 1809 及以上版本和 Windows 11 的 x64 电脑。请在 Windows 上使用 [Rust stable MSVC](https://rustup.rs/)、Visual Studio C++ 构建工具、Windows SDK 和 CMake。运行桌面需要 [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)。安装 Node.js 后，构建脚本还会执行前端测试。
+当前公开源码版本为 **0.3.6**，目标平台为 Windows 10 1809 及以上版本和 Windows 11 的 x64 电脑。请在 Windows 上使用 [Rust stable MSVC](https://rustup.rs/)、Visual Studio C++ 构建工具、Windows SDK 和 CMake。运行桌面需要 [Microsoft Edge WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)。安装 Node.js 后，构建脚本还会执行前端测试。
 
 ```powershell
 git clone https://github.com/laqfromchina-maker/nearlyMac.git
